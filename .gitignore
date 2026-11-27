@@ -1,0 +1,6 @@
+.workspace/
+.DS_Store
+__pycache__/
+*.pyc
+bin/media_engine
+.vercel/
