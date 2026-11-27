@@ -117,7 +117,7 @@ async function detectRuntime() {
         state.runtime = "local";
         state.lanIp = data.lanIp || null;
         state.serverPort = data.port || location.port || "8789";
-        runtimeBadge.textContent = "LOCAL ENGINE";
+        if (runtimeBadge) runtimeBadge.textContent = "LOCAL ENGINE";
         const isLocalhost = ["127.0.0.1", "localhost"].includes(location.hostname);
         btnImportPhotos.style.display = isLocalhost ? "inline-flex" : "none";
         btnRevealFinder.style.display = isLocalhost ? "inline-flex" : "none";
@@ -132,7 +132,7 @@ async function detectRuntime() {
 
 function setBrowserMode() {
   state.runtime = "browser";
-  runtimeBadge.textContent = hasWebCodecsSupport() ? "BROWSER · WEBCODECS" : "BROWSER · WASM";
+  if (runtimeBadge) runtimeBadge.textContent = hasWebCodecsSupport() ? "BROWSER · WEBCODECS" : "BROWSER · WASM";
   btnImportPhotos.style.display = "none";
   btnRevealFinder.style.display = "none";
   const pNote = document.querySelector(".privacy-note");
