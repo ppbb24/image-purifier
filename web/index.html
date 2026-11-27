@@ -164,16 +164,13 @@
       <!-- 3. Live 实况图 + 操作按钮 & 导出结果 -->
       <section class="ui-card flow-card" data-slot="card">
         <div id="liveSection" class="live-section-body">
-          <div class="flow-card-head">
+          <div class="flow-card-head" style="margin-bottom:14px;">
             <h2>Live 实况图</h2>
             <div class="ui-segmented mode-seg" id="liveFormatGroup" data-slot="tabs-list" role="radiogroup" aria-label="目标格式">
               <button class="ui-seg-btn" data-slot="tabs-trigger" role="radio" aria-checked="true" data-state="active" data-value="apple">苹果 Live</button>
               <button class="ui-seg-btn" data-slot="tabs-trigger" role="radio" aria-checked="false" data-state="inactive" data-value="android">安卓 / 鸿蒙</button>
               <button class="ui-seg-btn" data-slot="tabs-trigger" role="radio" aria-checked="false" data-state="inactive" data-value="both">两者都要</button>
             </div>
-          </div>
-          <div id="formatDesc" class="control-hint" style="margin-bottom:14px;">
-            无 Mac 只下 .MOV 用 intoLive / 剪映 5 秒转实况；有 Mac 点「一键下载」后，把 .JPG 和 .MOV 一起拖进 Mac「照片」App 自动合成实况。
           </div>
 
           <div class="live-controls-row">
@@ -236,8 +233,18 @@
           </div>
           <div id="outputReady" style="display:none;">
             <div id="downloadButtons" class="download-buttons"></div>
-            <div id="liveSaveTip" class="control-hint" style="display:none;margin:0 0 10px;">
-              无 Mac 的 iPhone：只下 <b>.MOV</b>，用 <b>intoLive / 剪映 / Live 壁纸</b> 5 秒转实况；有 Mac：点「一键下载」后把 <b>.JPG + .MOV</b> 一起拖进 Mac「照片」App 自动合并为实况。
+            <div id="liveSaveTip" class="live-tip-box" style="display:none;">
+              <div class="live-tip-title">如何存入 iPhone 实况相册</div>
+              <ul class="live-tip-list">
+                <li>
+                  <span class="live-tip-tag">仅用 iPhone</span>
+                  <span>只下载 <code>.MOV</code> 视频，用 <b>intoLive</b> 或 <b>剪映</b> 5 秒一键转为实况照片。</span>
+                </li>
+                <li>
+                  <span class="live-tip-tag">有 Mac 电脑</span>
+                  <span>点上方 <b>「一键下载」</b>，将 <code>.JPG</code> 和 <code>.MOV</code> 一起拖进 Mac「照片」App 自动合成实况。</span>
+                </li>
+              </ul>
             </div>
             <div class="output-actions-bar">
               <button id="btnImportPhotos" class="ui-btn ui-btn-block" data-slot="button" data-variant="primary" style="display:none;">

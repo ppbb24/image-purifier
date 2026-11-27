@@ -360,7 +360,8 @@ createRovingGroup("strengthGroup", (val) => {
 
 createRovingGroup("liveFormatGroup", (val) => {
   state.liveFormat = val;
-  $("formatDesc").textContent = FORMAT_DESC[val];
+  const fd = $("formatDesc");
+  if (fd) fd.textContent = FORMAT_DESC[val];
 });
 
 createRovingGroup("motionGroup", (val) => {
