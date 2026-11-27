@@ -542,6 +542,181 @@ function loadBitmapFromBlob(blob) {
   });
 }
 
+function applyPhysicalCameraISP(ctx, width, height) {
+  const imgData = ctx.getImageData(0, 0, width, height);
+  const src = imgData.data;
+  const totalPixels = width * height;
+
+  // 1. Subtle lateral chromatic aberration (R outward, B inward) + natural lens vignette
+  const cx = width * 0.5;
+  const cy = height * 0.5;
+  const invR2 = 1 / (cx * cx + cy * cy + 1);
+  const caData = new Uint8ClampedArray(src.length);
+
+  for (let y = 0; y < height; y++) {
+    const dy = y - cy;
+    const rowOff = y * width;
+    for (let x = 0; x < width; x++) {
+      const dx = x - cx;
+      const r2 = (dx * dx + dy * dy) * invR2;
+      const vig = 1 - 0.065 * r2; // subtle optical corner falloff
+
+      // Radial R/B displacement (~0.65px at corners)
+      const shift = 0.65 * Math.sqrt(r2);
+      const rx = Math.min(width - 1, Math.max(0, Math.round(x + (dx / (cx + 1)) * shift)));
+      const ry = Math.min(height - 1, Math.max(0, Math.round(y + (dy / (cy + 1)) * shift)));
+      const bx = Math.min(width - 1, Math.max(0, Math.round(x - (dx / (cx + 1)) * shift)));
+      const by = Math.min(height - 1, Math.max(0, Math.round(y - (dy / (cy + 1)) * shift)));
+
+      const idx = (rowOff + x) * 4;
+      const rIdx = (ry * width + rx) * 4;
+      const bIdx = (by * width + bx) * 4;
+
+      caData[idx] = clampU8(src[rIdx] * vig);
+      caData[idx + 1] = clampU8(src[idx + 1] * vig);
+      caData[idx + 2] = clampU8(src[bIdx + 2] * vig);
+      caData[idx + 3] = 255;
+    }
+  }
+
+  // 2. Bayer RGGB Color Filter Array (CFA) sampling + bilinear demosaicing
+  //    Imprints authentic camera sensor cross-channel spatial correlation
+  const cfa = new Float32Array(totalPixels);
+  for (let y = 0; y < height; y++) {
+    const rowOff = y * width;
+    const yOdd = y & 1;
+    for (let x = 0; x < width; x++) {
+      const xOdd = x & 1;
+      const idx = (rowOff + x) * 4;
+      if (!yOdd && !xOdd) cfa[rowOff + x] = caData[idx]; // R
+      else if (yOdd && xOdd) cfa[rowOff + x] = caData[idx + 2]; // B
+      else cfa[rowOff + x] = caData[idx + 1]; // G
+    }
+  }
+
+  const demosaic = new Uint8ClampedArray(src.length);
+  const blend = 0.68; // 68% Bayer reconstructed + 32% original keeps fine fur/hair crisp
+  const invBlend = 1 - blend;
+  for (let y = 0; y < height; y++) {
+    const ym = y > 0 ? y - 1 : 0;
+    const yp = y < height - 1 ? y + 1 : height - 1;
+    const rowOff = y * width;
+    const rowM = ym * width;
+    const rowP = yp * width;
+    const yOdd = y & 1;
+    for (let x = 0; x < width; x++) {
+      const xm = x > 0 ? x - 1 : 0;
+      const xp = x < width - 1 ? x + 1 : width - 1;
+      const xOdd = x & 1;
+      let r, g, b;
+      if (!yOdd && !xOdd) {
+        // R site
+        r = cfa[rowOff + x];
+        g = 0.25 * (cfa[rowOff + xm] + cfa[rowOff + xp] + cfa[rowM + x] + cfa[rowP + x]);
+        b = 0.25 * (cfa[rowM + xm] + cfa[rowM + xp] + cfa[rowP + xm] + cfa[rowP + xp]);
+      } else if (!yOdd && xOdd) {
+        // G site on R row
+        r = 0.5 * (cfa[rowOff + xm] + cfa[rowOff + xp]);
+        g = cfa[rowOff + x];
+        b = 0.5 * (cfa[rowM + x] + cfa[rowP + x]);
+      } else if (yOdd && !xOdd) {
+        // G site on B row
+        r = 0.5 * (cfa[rowM + x] + cfa[rowP + x]);
+        g = cfa[rowOff + x];
+        b = 0.5 * (cfa[rowOff + xm] + cfa[rowOff + xp]);
+      } else {
+        // B site
+        r = 0.25 * (cfa[rowM + xm] + cfa[rowM + xp] + cfa[rowP + xm] + cfa[rowP + xp]);
+        g = 0.25 * (cfa[rowOff + xm] + cfa[rowOff + xp] + cfa[rowM + x] + cfa[rowP + x]);
+        b = cfa[rowOff + x];
+      }
+      const idx = (rowOff + x) * 4;
+      demosaic[idx] = clampU8(r * blend + caData[idx] * invBlend);
+      demosaic[idx + 1] = clampU8(g * blend + caData[idx + 1] * invBlend);
+      demosaic[idx + 2] = clampU8(b * blend + caData[idx + 2] * invBlend);
+      demosaic[idx + 3] = 255;
+    }
+  }
+
+  // 3. iPhone ISP Unsharp Mask (3x3 micro-sharpen) + Signal-dependent CMOS shot/read noise
+  let seed = (Date.now() ^ (Math.random() * 0xffffffff)) >>> 0 || 0x9e3779b9;
+  const nextTri = () => {
+    seed ^= seed << 13;
+    seed ^= seed >>> 17;
+    seed ^= seed << 5;
+    return (seed & 0xffff) / 65535 - ((seed >>> 16) & 0xffff) / 65535;
+  };
+
+  // Coarse 2x2 chroma noise grid mimics real smartphone ISP chroma denoising residual
+  const cw = (width + 1) >> 1;
+  const ch = (height + 1) >> 1;
+  const chromaCr = new Float32Array(cw * ch);
+  const chromaCb = new Float32Array(cw * ch);
+  for (let i = 0; i < chromaCr.length; i++) {
+    chromaCr[i] = nextTri() * 2.4;
+    chromaCb[i] = nextTri() * 2.4;
+  }
+
+  const sharpAmt = 0.32;
+  const wbR = 1 + (Math.random() * 2 - 1) * 0.016;
+  const wbB = 1 + (Math.random() * 2 - 1) * 0.016;
+  const out = imgData.data;
+
+  for (let y = 0; y < height; y++) {
+    const ym = y > 0 ? y - 1 : 0;
+    const yp = y < height - 1 ? y + 1 : height - 1;
+    const rowOff = y * width;
+    const rowM = ym * width;
+    const rowP = yp * width;
+    const cyIdx = (y >> 1) * cw;
+
+    for (let x = 0; x < width; x++) {
+      const xm = x > 0 ? x - 1 : 0;
+      const xp = x < width - 1 ? x + 1 : width - 1;
+      const idx = (rowOff + x) * 4;
+      const cIdx = cyIdx + (x >> 1);
+
+      const iL = (rowOff + xm) * 4;
+      const iR = (rowOff + xp) * 4;
+      const iU = (rowM + x) * 4;
+      const iD = (rowP + x) * 4;
+
+      const r0 = demosaic[idx];
+      const g0 = demosaic[idx + 1];
+      const b0 = demosaic[idx + 2];
+
+      const blurR = 0.25 * (demosaic[iL] + demosaic[iR] + demosaic[iU] + demosaic[iD]);
+      const blurG = 0.25 * (demosaic[iL + 1] + demosaic[iR + 1] + demosaic[iU + 1] + demosaic[iD + 1]);
+      const blurB = 0.25 * (demosaic[iL + 2] + demosaic[iR + 2] + demosaic[iU + 2] + demosaic[iD + 2]);
+
+      // Signal-dependent CMOS noise: stronger in shadows/midtones, cleaner in bright highlights
+      const lum = (0.299 * r0 + 0.587 * g0 + 0.114 * b0) / 255;
+      const shotAmp = 2.6 + (1 - lum) * 4.4;
+      const lNoise = nextTri() * shotAmp;
+      const cr = chromaCr[cIdx] * (1.15 - 0.5 * lum);
+      const cb = chromaCb[cIdx] * (1.15 - 0.5 * lum);
+
+      // Gentle camera S-curve micro-contrast + WB drift
+      const sCurve = (v) => {
+        const n = Math.min(1, Math.max(0, v / 255));
+        const curved = n + 0.025 * Math.sin(n * Math.PI * 2 - Math.PI);
+        return curved * 255;
+      };
+
+      const rSharp = sCurve((r0 + (r0 - blurR) * sharpAmt) * wbR) + lNoise + cr;
+      const gSharp = sCurve(g0 + (g0 - blurG) * sharpAmt) + lNoise;
+      const bSharp = sCurve((b0 + (b0 - blurB) * sharpAmt) * wbB) + lNoise + cb;
+
+      out[idx] = clampU8(rSharp);
+      out[idx + 1] = clampU8(gSharp);
+      out[idx + 2] = clampU8(bSharp);
+      out[idx + 3] = 255;
+    }
+  }
+
+  ctx.putImageData(imgData, 0, 0);
+}
+
 export async function cleanImageInBrowser(fileBlob, options = {}) {
   const {
     strength = "standard",
@@ -556,6 +731,7 @@ export async function cleanImageInBrowser(fileBlob, options = {}) {
   const origH = img.naturalHeight;
   const summary = [];
 
+  const isRealistic = strength === "realistic";
   let cropRatio, rotateDeg, grainAmp, toneJitter, doublePass, resampleScale;
   if (strength === "light") {
     cropRatio = 0.004;
@@ -573,6 +749,14 @@ export async function cleanImageInBrowser(fileBlob, options = {}) {
     doublePass = true;
     resampleScale = 0.985;
     summary.push("强力去暗水印模式：深度打散频域与像素指纹");
+  } else if (isRealistic) {
+    cropRatio = 0.032;
+    rotateDeg = (0.35 + Math.random() * 0.3) * (Math.random() < 0.5 ? 1 : -1);
+    grainAmp = 0; // Handled by physical CMOS ISP pipeline
+    toneJitter = 0.02;
+    doublePass = true;
+    resampleScale = 0.96;
+    summary.push("深度拟真模式：模拟真实 iPhone 光学镜头 + Bayer 传感器成像链路");
   } else {
     cropRatio = 0.01;
     rotateDeg = (0.1 + Math.random() * 0.1) * (Math.random() < 0.5 ? 1 : -1);
@@ -583,11 +767,11 @@ export async function cleanImageInBrowser(fileBlob, options = {}) {
     summary.push("标准去暗水印模式：平衡画质与抗检测能力");
   }
 
-  const extraForRot = Math.abs(rotateDeg) > 0.001 ? 0.008 : 0;
+  const extraForRot = Math.abs(rotateDeg) > 0.001 ? (isRealistic ? 0.014 : 0.008) : 0;
   const totalCrop = cropRatio + extraForRot;
   const zoomFactor = 1 / (1 - 2 * totalCrop);
-  const randDW = 1 + Math.floor(Math.random() * 5);
-  const randDH = 1 + Math.floor(Math.random() * 5);
+  const randDW = 1 + Math.floor(Math.random() * 7);
+  const randDH = 1 + Math.floor(Math.random() * 7);
   const outW = Math.max(64, Math.round(origW * (1 - 2 * totalCrop) * resampleScale) - randDW);
   const outH = Math.max(64, Math.round(origH * (1 - 2 * totalCrop) * resampleScale) - randDH);
 
@@ -598,58 +782,92 @@ export async function cleanImageInBrowser(fileBlob, options = {}) {
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
 
-  ctx.save();
-  ctx.translate(outW / 2, outH / 2);
-  if (Math.abs(rotateDeg) > 0.001) {
-    ctx.rotate((rotateDeg * Math.PI) / 180);
-  }
-  const drawW = outW * zoomFactor;
-  const drawH = outH * zoomFactor;
-  ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
-  ctx.restore();
+  if (isRealistic) {
+    // Spectral break: downsample to 0.86x first, then resample to target dimensions
+    // Disrupts Diffusion VAE decoder periodic upsampling artifacts
+    const midW = Math.max(64, Math.round(outW * 0.86));
+    const midH = Math.max(64, Math.round(outH * 0.86));
+    const midCanvas = document.createElement("canvas");
+    midCanvas.width = midW;
+    midCanvas.height = midH;
+    const mctx = midCanvas.getContext("2d");
+    mctx.imageSmoothingEnabled = true;
+    mctx.imageSmoothingQuality = "high";
 
-  // Pixel-level tone jitter + organic sensor grain
-  const imgData = ctx.getImageData(0, 0, outW, outH);
-  const d = imgData.data;
-  const contrast = 1 + (Math.random() * 2 - 1) * toneJitter;
-  const bright = (Math.random() * 2 - 1) * toneJitter * 140;
-  const rScale = 1 + (Math.random() * 2 - 1) * toneJitter * 0.5;
-  const gScale = 1 + (Math.random() * 2 - 1) * toneJitter * 0.3;
-  const bScale = 1 + (Math.random() * 2 - 1) * toneJitter * 0.5;
+    const shiftX = (Math.random() * 2 - 1) * midW * 0.008;
+    const shiftY = (Math.random() * 2 - 1) * midH * 0.008;
+    mctx.save();
+    mctx.translate(midW / 2 + shiftX, midH / 2 + shiftY);
+    mctx.rotate((rotateDeg * Math.PI) / 180);
+    const drawW = midW * zoomFactor;
+    const drawH = midH * zoomFactor;
+    mctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+    mctx.restore();
 
-  let seed = (Date.now() ^ (Math.random() * 0xffffffff)) >>> 0 || 0x12345678;
-  const nextTri = () => {
-    seed ^= seed << 13;
-    seed ^= seed >>> 17;
-    seed ^= seed << 5;
-    const a = (seed & 0xffff) / 65535;
-    const b = ((seed >>> 16) & 0xffff) / 65535;
-    return a - b;
-  };
-
-  for (let i = 0; i < d.length; i += 4) {
-    const lum = nextTri() * grainAmp;
-    d[i] = clampU8((d[i] - 128) * contrast * rScale + 128 + bright + lum + nextTri() * grainAmp * 0.25);
-    d[i + 1] = clampU8((d[i + 1] - 128) * contrast * gScale + 128 + bright + lum + nextTri() * grainAmp * 0.2);
-    d[i + 2] = clampU8((d[i + 2] - 128) * contrast * bScale + 128 + bright + lum + nextTri() * grainAmp * 0.25);
-  }
-  ctx.putImageData(imgData, 0, 0);
-
-  if (Math.abs(rotateDeg) > 0.001) {
-    summary.push(`微几何扰动：旋转 ${rotateDeg.toFixed(2)}° 并裁切重构分辨率 (${outW}×${outH})`);
+    ctx.drawImage(midCanvas, 0, 0, outW, outH);
+    applyPhysicalCameraISP(ctx, outW, outH);
+    summary.push(`非对称重构 + 频谱打散重采样 (${outW}×${outH})：破坏扩散模型上采样周期特征`);
+    summary.push("Bayer RGGB 拜耳阵列重建 + 镜头微色差/暗角 + 亮度相关 CMOS 感光噪点 + ISP 微锐化");
   } else {
-    summary.push(`微裁切重构分辨率 (${outW}×${outH})：消除 AI 默认尺寸特征`);
+    ctx.save();
+    ctx.translate(outW / 2, outH / 2);
+    if (Math.abs(rotateDeg) > 0.001) {
+      ctx.rotate((rotateDeg * Math.PI) / 180);
+    }
+    const drawW = outW * zoomFactor;
+    const drawH = outH * zoomFactor;
+    ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+    ctx.restore();
+
+    // Pixel-level tone jitter + organic sensor grain
+    const imgData = ctx.getImageData(0, 0, outW, outH);
+    const d = imgData.data;
+    const contrast = 1 + (Math.random() * 2 - 1) * toneJitter;
+    const bright = (Math.random() * 2 - 1) * toneJitter * 140;
+    const rScale = 1 + (Math.random() * 2 - 1) * toneJitter * 0.5;
+    const gScale = 1 + (Math.random() * 2 - 1) * toneJitter * 0.3;
+    const bScale = 1 + (Math.random() * 2 - 1) * toneJitter * 0.5;
+
+    let seed = (Date.now() ^ (Math.random() * 0xffffffff)) >>> 0 || 0x12345678;
+    const nextTri = () => {
+      seed ^= seed << 13;
+      seed ^= seed >>> 17;
+      seed ^= seed << 5;
+      const a = (seed & 0xffff) / 65535;
+      const b = ((seed >>> 16) & 0xffff) / 65535;
+      return a - b;
+    };
+
+    for (let i = 0; i < d.length; i += 4) {
+      const lum = nextTri() * grainAmp;
+      d[i] = clampU8((d[i] - 128) * contrast * rScale + 128 + bright + lum + nextTri() * grainAmp * 0.25);
+      d[i + 1] = clampU8((d[i + 1] - 128) * contrast * gScale + 128 + bright + lum + nextTri() * grainAmp * 0.2);
+      d[i + 2] = clampU8((d[i + 2] - 128) * contrast * bScale + 128 + bright + lum + nextTri() * grainAmp * 0.25);
+    }
+    ctx.putImageData(imgData, 0, 0);
+
+    if (Math.abs(rotateDeg) > 0.001) {
+      summary.push(`微几何扰动：旋转 ${rotateDeg.toFixed(2)}° 并裁切重构分辨率 (${outW}×${outH})`);
+    } else {
+      summary.push(`微裁切重构分辨率 (${outW}×${outH})：消除 AI 默认尺寸特征`);
+    }
+    summary.push("像素级微影调扰动 + 自然感光噪点：打散 LSB 隐写与高频暗水印");
   }
-  summary.push("像素级微影调扰动 + 自然感光噪点：打散 LSB 隐写与高频暗水印");
 
   // Optional double-pass DCT re-encoding
   let finalBlob;
   if (doublePass) {
-    const midBlob = await canvasToBlob(canvas, "image/jpeg", strength === "strong" ? 0.9 : 0.93);
+    const midQuality = isRealistic ? 0.83 : strength === "strong" ? 0.9 : 0.93;
+    const finalQ = isRealistic ? 0.88 : jpegQuality;
+    const midBlob = await canvasToBlob(canvas, "image/jpeg", midQuality);
     const midImg = await loadBitmapFromBlob(midBlob);
     ctx.drawImage(midImg, 0, 0, outW, outH);
-    finalBlob = await canvasToBlob(canvas, "image/jpeg", jpegQuality);
-    summary.push("二次 DCT 重编码：有效打散频域暗水印");
+    finalBlob = await canvasToBlob(canvas, "image/jpeg", finalQ);
+    summary.push(
+      isRealistic
+        ? "真实手机社交压缩链路 (83%→88% 双次 DCT)：进一步抹除高频 AI 频谱"
+        : "二次 DCT 重编码：有效打散频域暗水印"
+    );
   } else {
     finalBlob = await canvasToBlob(canvas, "image/jpeg", jpegQuality);
   }

@@ -194,10 +194,11 @@
 
           <div class="control-group">
             <label class="control-label">净化强度</label>
-            <div class="ui-segmented" id="strengthGroup" data-slot="tabs-list" role="radiogroup" aria-label="净化强度">
+            <div class="ui-segmented cols-4" id="strengthGroup" data-slot="tabs-list" role="radiogroup" aria-label="净化强度">
               <button class="ui-seg-btn" data-slot="tabs-trigger" role="radio" aria-checked="false" data-state="inactive" data-value="light">轻度无损</button>
               <button class="ui-seg-btn" data-slot="tabs-trigger" role="radio" aria-checked="true" data-state="active" data-value="standard">标准推荐</button>
               <button class="ui-seg-btn" data-slot="tabs-trigger" role="radio" aria-checked="false" data-state="inactive" data-value="strong">强力抗检</button>
+              <button class="ui-seg-btn" data-slot="tabs-trigger" role="radio" aria-checked="false" data-state="inactive" data-value="realistic">深度拟真</button>
             </div>
             <div id="strengthDesc" class="control-hint">
               微几何旋转裁切 + 感光噪点 + 二次 DCT 重编码，肉眼几乎无损且有效打散暗水印。

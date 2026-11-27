@@ -33,6 +33,7 @@ const STRENGTH_DESC = {
   light: "剥离全部元数据 + 0.4% 微裁切 + 极轻感光噪点，几乎无画质损失。",
   standard: "微几何旋转裁切 + 感光噪点 + 二次 DCT 重编码，肉眼几乎无损且有效打散暗水印。",
   strong: "加大微裁切/旋转 + 重采样 + 强效频域打散，适合强暗水印或高风控平台。",
+  realistic: "模拟真实手机物理成像：Bayer RGGB 传感器重建 + 镜头微色差/暗角 + 亮度相关 CMOS 噪点 + iPhone ISP 锐化，专为对抗 AI 视觉检测器优化（带轻微实拍质感）。",
 };
 
 const FORMAT_DESC = {

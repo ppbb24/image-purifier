@@ -772,6 +772,15 @@ input:focus-visible {
   border: 1px solid var(--border);
 }
 
+.ui-segmented.cols-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.ui-segmented.cols-4 .ui-seg-btn {
+  padding: 6px 2px;
+  font-size: 11.5px;
+}
+
 .ui-seg-btn {
   padding: 6px 6px;
   border: none;
