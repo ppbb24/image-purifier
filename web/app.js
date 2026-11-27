@@ -37,7 +37,7 @@ const STRENGTH_DESC = {
 };
 
 const FORMAT_DESC = {
-  apple: "生成标准配对 .JPG + .MOV（含共享 UUID 与 Apple MakerNote），隔空投送到 iPhone 自动合成为实况照片。",
+  apple: "纯手机用户只下 .MOV 用 intoLive / 剪映 5 秒转实况；有 Mac 可同时下 .JPG+.MOV 写入「照片」App 自动合成实况。",
   android: "生成单文件动态照片 _Motion.jpg（含 Google MotionPhoto + MicroVideo XMP 与 MP4），适配小米/华为/OPPO/vivo/三星。",
   both: "同时导出苹果配对 (.JPG + .MOV) 与安卓/鸿蒙单文件 (_Motion.jpg)，一键打包下载。",
 };
@@ -72,6 +72,8 @@ const outputEmpty = $("outputEmpty");
 const outputReady = $("outputReady");
 const cleanedSteps = $("cleanedSteps");
 const downloadButtons = $("downloadButtons");
+const liveSaveTip = $("liveSaveTip");
+const btnImportPhotos = $("btnImportPhotos");
 const btnRevealFinder = $("btnRevealFinder");
 const btnQRTransfer = $("btnQRTransfer");
 const cleanSection = $("cleanSection");
@@ -113,6 +115,7 @@ async function detectRuntime() {
         state.serverPort = data.port || location.port || "8789";
         runtimeBadge.textContent = "LOCAL ENGINE";
         const isLocalhost = ["127.0.0.1", "localhost"].includes(location.hostname);
+        btnImportPhotos.style.display = isLocalhost ? "inline-flex" : "none";
         btnRevealFinder.style.display = isLocalhost ? "inline-flex" : "none";
         return;
       }
@@ -126,6 +129,7 @@ async function detectRuntime() {
 function setBrowserMode() {
   state.runtime = "browser";
   runtimeBadge.textContent = hasWebCodecsSupport() ? "BROWSER · WEBCODECS" : "BROWSER · WASM";
+  btnImportPhotos.style.display = "none";
   btnRevealFinder.style.display = "none";
   const pNote = document.querySelector(".privacy-note");
   if (pNote) pNote.textContent = "100% 本地浏览器计算 · 图片不上传云端";
@@ -670,6 +674,30 @@ btnBatchZip.addEventListener("click", async () => {
   }
 });
 
+btnImportPhotos.addEventListener("click", async () => {
+  const item = getActiveItem();
+  if (!item?.result?.jobId) return;
+  btnImportPhotos.disabled = true;
+  const label = btnImportPhotos.querySelector("span");
+  const prevText = label ? label.textContent : "";
+  if (label) label.textContent = "正在写入 Mac 照片 App...";
+  try {
+    const res = await fetch("/api/import_photos", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jobId: item.result.jobId }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.error || "导入失败");
+    showToast("已写入 Mac 照片 App（自动合成实况，开 iCloud 将自动同步到 iPhone）");
+  } catch (err) {
+    showToast(err.message);
+  } finally {
+    btnImportPhotos.disabled = false;
+    if (label) label.textContent = prevText || "一键写入 Mac 照片 App";
+  }
+});
+
 btnRevealFinder.addEventListener("click", async () => {
   const item = getActiveItem();
   if (!item?.result?.jobId) return;
@@ -921,6 +949,10 @@ function renderStage() {
         </a>`;
     }
     downloadButtons.innerHTML = btnsHTML;
+    if (liveSaveTip) {
+      const hasMov = item.result.files.some((f) => f.kind === "live_mov");
+      liveSaveTip.style.display = hasMov && state.runtime === "browser" ? "block" : "none";
+    }
   } else if (item.status === "error") {
     outputStatus.textContent = "处理失败";
     outputStatus.dataset.variant = "subtle";

@@ -141,7 +141,18 @@
               <div id="outputReady" style="display:none;">
                 <div id="cleanedSteps" class="cleaned-steps"></div>
                 <div id="downloadButtons" class="download-buttons"></div>
+                <div id="liveSaveTip" class="control-hint" style="display:none;margin:0 0 10px;">
+                  无 Mac 的 iPhone 用户：只下载 <b>.MOV 视频</b>，用 <b>intoLive / 剪映 / Live 壁纸</b> 5 秒一键转实况存相册。
+                </div>
                 <div class="output-actions-bar">
+                  <button id="btnImportPhotos" class="ui-btn ui-btn-block" data-slot="button" data-variant="primary" style="display:none;">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                      <rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect>
+                      <circle cx="9" cy="9" r="2"></circle>
+                      <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"></path>
+                    </svg>
+                    <span>一键写入 Mac 照片 App</span>
+                  </button>
                   <button id="btnQRTransfer" class="ui-btn ui-btn-block" data-slot="button" data-variant="outline">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                       <rect width="5" height="5" x="3" y="3" rx="1"></rect>
@@ -237,7 +248,7 @@
               <button class="ui-seg-btn" data-slot="tabs-trigger" role="radio" aria-checked="false" data-state="inactive" data-value="both">两者都要</button>
             </div>
             <div id="formatDesc" class="control-hint">
-              生成标准配对 .JPG + .MOV（含共享 UUID 与 Apple MakerNote），隔空投送到 iPhone 自动合成为实况照片。
+              纯手机用户只下 .MOV 用 intoLive / 剪映 5 秒转实况；有 Mac 可同时下 .JPG+.MOV 写入「照片」App 自动合成实况。
             </div>
           </div>
 
@@ -303,15 +314,21 @@
       </div>
       <div class="dialog-body">
         <div class="guide-block">
-          <h4>iPhone 实况照片（小红书 / 微博推荐）</h4>
+          <h4>iPhone 纯手机操作（无 Mac，最简单）</h4>
           <ol>
-            <li>处理完成后，下载配对的 <code>xxx_Live.JPG</code> 和 <code>xxx_Live.MOV</code>（或下载 <code>.ZIP</code> 解压；桌面原生模式可直接点击「在访达中打开」）。</li>
-            <li>同时选中配对的两个文件：<code>xxx_Live.JPG</code> 和 <code>xxx_Live.MOV</code>。</li>
-            <li>右键 → <b>共享 → 隔空投送 (AirDrop)</b> 发送到 iPhone。</li>
-            <li>iPhone 会自动在相册中合并为带 <b>LIVE</b> 标识的实况照片，发布时直接选用即可。</li>
+            <li>处理完成后，<b>只需下载 1 个 <code>.MOV</code> 视频</b>（已去暗水印并带实况动效）。</li>
+            <li>用免费的 <b>intoLive / Live 壁纸 / 剪映</b> 一键「转为实况照片」存入相册，全程 5 秒无需电脑。</li>
+          </ol>
+        </div>
+
+        <div class="guide-block">
+          <h4>iPhone + Mac 原生合成（保留完整配对）</h4>
+          <ol>
+            <li><b>本地桌面版</b>：直接点 <b>「一键写入 Mac 照片 App」</b>，开启 iCloud 后 iPhone 相册自动同步为 <b>LIVE</b> 实况图。</li>
+            <li><b>纯网页版</b>：下载配对的 <code>.JPG</code> 和 <code>.MOV</code>，一起拖进 Mac「照片」App 自动合并，再隔空投送到 iPhone。</li>
           </ol>
           <div class="guide-note">
-            请勿通过微信发送给手机（微信会破坏实况配对），务必使用 AirDrop 或 Mac 照片 App（iCloud 同步）。
+            请勿用微信发送给手机，也不要在 iPhone 浏览器里直接同时保存 .JPG + .MOV（iOS 会拆成静态图和视频，不会自动合并）。
           </div>
         </div>
 
