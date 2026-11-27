@@ -152,7 +152,7 @@
                 <button id="tabVideoPreview" class="ui-tab" data-slot="tabs-trigger" role="tab" aria-selected="false" data-state="inactive" style="display:none;">导出 MOV 播放</button>
               </div>
               <!-- AI 痕迹检测：极简评分条 -->
-              <div class="ai-score-strip">
+              <div id="aiScoreStrip" class="ai-score-strip">
                 <span class="ai-score-label">AI 痕迹检测</span>
                 <div id="riskBadgeWrap" class="risk-badges"></div>
               </div>
@@ -263,23 +263,6 @@
                 </svg>
                 <span>一键写入 Mac 照片 App</span>
               </button>
-              <button id="btnQRTransfer" class="ui-btn ui-btn-block" data-slot="button" data-variant="outline">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                  <rect width="5" height="5" x="3" y="3" rx="1"></rect>
-                  <rect width="5" height="5" x="16" y="3" rx="1"></rect>
-                  <rect width="5" height="5" x="3" y="16" rx="1"></rect>
-                  <path d="M21 16h-3a2 2 0 0 0-2 2v3"></path>
-                  <path d="M21 21v.01"></path>
-                  <path d="M12 7v3a2 2 0 0 1-2 2H7"></path>
-                  <path d="M3 12h.01"></path>
-                  <path d="M12 3h.01"></path>
-                  <path d="M12 16v.01"></path>
-                  <path d="M16 12h1"></path>
-                  <path d="M21 12v.01"></path>
-                  <path d="M12 21v-1"></path>
-                </svg>
-                <span>扫码传到手机</span>
-              </button>
               <button id="btnRevealFinder" class="ui-btn ui-btn-block" data-slot="button" data-variant="outline" style="display:none;">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path>
@@ -306,7 +289,7 @@
       </div>
       <div class="dialog-body">
         <div class="guide-block">
-          <h4>iPhone 纯手机操作（无 Mac，最简单）</h4>
+          <h4>iPhone 纯手机操作</h4>
           <ol>
             <li>处理完成后，<b>只需下载 1 个 <code>.MOV</code> 视频</b>（已去暗水印并带实况动效）。</li>
             <li>用免费的 <b>intoLive / Live 壁纸 / 剪映</b> 一键「转为实况照片」存入相册，全程 5 秒无需电脑。</li>
@@ -314,7 +297,7 @@
         </div>
 
         <div class="guide-block">
-          <h4>iPhone + Mac 原生合成（保留完整配对）</h4>
+          <h4>iPhone + Mac 原生合成</h4>
           <ol>
             <li>点击 <b>「一键下载」</b> 拿到同名 <code>.JPG</code> 和 <code>.MOV</code>。</li>
             <li>将两个文件一起拖进 Mac「照片」App 自动合成为 <b>LIVE</b> 实况图，再隔空投送或通过 iCloud 同步到 iPhone。</li>

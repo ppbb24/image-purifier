@@ -65,6 +65,7 @@ const btnPlayPreview = $("btnPlayPreview");
 const tabLivePreview = $("tabLivePreview");
 const tabVideoPreview = $("tabVideoPreview");
 const stageDimensions = $("stageDimensions");
+const aiScoreStrip = $("aiScoreStrip");
 const riskBadgeWrap = $("riskBadgeWrap");
 const findingsList = $("findingsList");
 const metaGrid = $("metaGrid");
@@ -348,6 +349,7 @@ createRovingGroup("modeGroup", (val) => {
   liveSection.style.display = val === "clean_only" ? "none" : "";
   livePill.style.display = val === "clean_only" ? "none" : "inline-flex";
   btnPlayPreview.style.display = val === "clean_only" ? "none" : "inline-flex";
+  renderAll();
 });
 
 createRovingGroup("strengthGroup", (val) => {
@@ -722,7 +724,7 @@ function closeDialog(el) {
   el.dataset.state = "closed";
 }
 
-btnQRTransfer.addEventListener("click", () => {
+if (btnQRTransfer) btnQRTransfer.addEventListener("click", () => {
   const item = getActiveItem();
   if (!item?.result) return;
 
@@ -821,7 +823,7 @@ function renderQueue() {
       <div class="queue-info">
         <div class="queue-name" title="${item.filename}">${item.filename}</div>
         <div class="queue-tags">
-          ${riskBadgeHTML(item.inspect)}
+          ${state.mode === "live_only" ? "" : riskBadgeHTML(item.inspect)}
           ${statusBadge}
         </div>
       </div>
@@ -898,7 +900,12 @@ function renderStage() {
 
   stageDimensions.textContent = `${item.inspect.width} × ${item.inspect.height} · ${formatBytes(item.inspect.fileSize)}`;
 
-  if (item.result?.afterInspect) {
+  if (aiScoreStrip) {
+    aiScoreStrip.style.display = state.mode === "live_only" ? "none" : "flex";
+  }
+  if (state.mode === "live_only") {
+    riskBadgeWrap.innerHTML = "";
+  } else if (item.result?.afterInspect) {
     riskBadgeWrap.innerHTML =
       riskBadgeHTML(item.inspect, "原图 ") +
       `<span style="color:var(--fg-subtle);font-size:11px;">→</span>` +
