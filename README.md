@@ -56,23 +56,6 @@
 
 ---
 
-## 🛠️ 本地运行 & 自行部署
-
-### 一键部署到 Vercel（免费、零后端）
-本项目已内置 [vercel.json](vercel.json)（`outputDirectory: "web"`），Fork 本仓库后在 Vercel 导入并直接点击 **Deploy** 即可上线。
-
-### macOS 本地原生高速版
-macOS 用户可直接双击运行 [start.command](start.command)（使用 macOS 原生 Swift `CoreGraphics` + `AVFoundation` 硬件加速引擎，导出实况视频仅需 1 秒）：
-
-```bash
-chmod +x start.command
-./start.command
-```
-
-默认访问地址：`http://127.0.0.1:8789`
-
----
-
 ## 📄 开源协议
 
 MIT License
