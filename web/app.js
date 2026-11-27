@@ -50,6 +50,7 @@ const dropzone = $("dropzone");
 const fileInput = $("fileInput");
 const queueList = $("queueList");
 const queueCount = $("queueCount");
+const btnAddMore = $("btnAddMore");
 const btnClearAll = $("btnClearAll");
 const btnBatchProcess = $("btnBatchProcess");
 const btnBatchZip = $("btnBatchZip");
@@ -67,6 +68,7 @@ const stageDimensions = $("stageDimensions");
 const riskBadgeWrap = $("riskBadgeWrap");
 const findingsList = $("findingsList");
 const metaGrid = $("metaGrid");
+const outputCard = $("outputCard");
 const outputStatus = $("outputStatus");
 const outputEmpty = $("outputEmpty");
 const outputReady = $("outputReady");
@@ -247,6 +249,7 @@ function revokeItemUrls(item, includePreview = true) {
 
 // Upload handlers
 dropzone.addEventListener("click", () => fileInput.click());
+if (btnAddMore) btnAddMore.addEventListener("click", () => fileInput.click());
 dropzone.addEventListener("keydown", (e) => {
   if (e.key === "Enter" || e.key === " ") {
     e.preventDefault();
@@ -341,8 +344,8 @@ async function handleFiles(fileList) {
 // Bind Roving Groups
 createRovingGroup("modeGroup", (val) => {
   state.mode = val;
-  cleanSection.style.display = val === "live_only" ? "none" : "block";
-  liveSection.style.display = val === "clean_only" ? "none" : "block";
+  cleanSection.style.display = val === "live_only" ? "none" : "";
+  liveSection.style.display = val === "clean_only" ? "none" : "";
   livePill.style.display = val === "clean_only" ? "none" : "inline-flex";
   btnPlayPreview.style.display = val === "clean_only" ? "none" : "inline-flex";
 });
@@ -778,8 +781,11 @@ document.addEventListener("keydown", (e) => {
 // Render functions
 function renderQueue() {
   queueCount.textContent = String(state.items.length);
-  btnClearAll.style.display = state.items.length ? "inline-flex" : "none";
-  btnBatchProcess.disabled = state.items.length === 0;
+  const hasItems = state.items.length > 0;
+  dropzone.style.display = hasItems ? "none" : "flex";
+  if (btnAddMore) btnAddMore.style.display = hasItems ? "inline-flex" : "none";
+  btnClearAll.style.display = hasItems ? "inline-flex" : "none";
+  btnBatchProcess.disabled = !hasItems;
   const doneCount = state.items.filter((x) => x.status === "done").length;
   btnBatchZip.disabled = doneCount === 0;
 
@@ -841,6 +847,8 @@ function renderStage() {
   if (!item) {
     studioGrid.classList.add("no-selection");
     stagePanel.style.display = "none";
+    stageDimensions.textContent = "";
+    if (outputCard) outputCard.style.display = "none";
     btnProcessCurrent.disabled = true;
     return;
   }
@@ -848,6 +856,9 @@ function renderStage() {
   studioGrid.classList.remove("no-selection");
   stagePanel.style.display = "block";
   activeStage.style.display = "block";
+  if (outputCard) {
+    outputCard.style.display = item.status === "idle" ? "none" : "block";
+  }
   btnProcessCurrent.disabled = item.status === "processing";
   btnProcessCurrent.textContent =
     item.status === "processing"
@@ -896,24 +907,28 @@ function renderStage() {
     riskBadgeWrap.innerHTML = riskBadgeHTML(item.inspect, "原图 ");
   }
 
-  const findings = item.inspect.aiFindings || [];
-  if (findings.length === 0) {
-    findingsList.innerHTML = `<div class="finding-item clean">未在原图元数据中发现明显 AI 标记</div>`;
-  } else {
-    findingsList.innerHTML = findings.map((f) => `<div class="finding-item">${f}</div>`).join("");
+  if (findingsList) {
+    const findings = item.inspect.aiFindings || [];
+    if (findings.length === 0) {
+      findingsList.innerHTML = `<div class="finding-item clean">未在原图元数据中发现明显 AI 标记</div>`;
+    } else {
+      findingsList.innerHTML = findings.map((f) => `<div class="finding-item">${f}</div>`).join("");
+    }
   }
 
-  const metaSource = item.result?.afterInspect?.metadataSummary || item.inspect.metadataSummary || {};
-  metaGrid.innerHTML = Object.entries(metaSource)
-    .slice(0, 6)
-    .map(
-      ([k, v]) => `
+  if (metaGrid) {
+    const metaSource = item.result?.afterInspect?.metadataSummary || item.inspect.metadataSummary || {};
+    metaGrid.innerHTML = Object.entries(metaSource)
+      .slice(0, 6)
+      .map(
+        ([k, v]) => `
       <div class="meta-cell">
         <span class="k">${k}</span>
         <span class="v mono">${v}</span>
       </div>`
-    )
-    .join("");
+      )
+      .join("");
+  }
 
   if (item.status === "done" && item.result) {
     outputStatus.textContent = "已完成";
@@ -921,9 +936,11 @@ function renderStage() {
     outputEmpty.style.display = "none";
     outputReady.style.display = "block";
 
-    cleanedSteps.innerHTML = (item.result.cleanedSummary || [])
-      .map((s) => `<div class="cleaned-step"><span class="check">✓</span><span>${s}</span></div>`)
-      .join("");
+    if (cleanedSteps) {
+      cleanedSteps.innerHTML = (item.result.cleanedSummary || [])
+        .map((s) => `<div class="cleaned-step"><span class="check">✓</span><span>${s}</span></div>`)
+        .join("");
+    }
 
     const kindLabel = {
       clean_jpg: "净化高清图 (.JPG)",

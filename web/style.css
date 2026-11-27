@@ -107,10 +107,10 @@ input:focus-visible {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  max-width: 1480px;
+  max-width: 960px;
   margin: 0 auto;
-  padding: 16px 20px 28px;
-  gap: 16px;
+  padding: 16px 20px 36px;
+  gap: 14px;
 }
 
 /* Topbar */
@@ -247,17 +247,117 @@ input:focus-visible {
   font-size: 13.5px !important;
 }
 
-/* Layout Grid */
-.studio-grid {
-  display: grid;
-  grid-template-columns: 268px minmax(0, 1fr) 332px;
-  gap: 16px;
+/* Single-Flow Vertical Studio Layout */
+.studio-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
   flex: 1;
+}
+
+.flow-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.flow-card-head h2 {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.mode-seg {
+  min-width: 280px;
+}
+
+.clean-bar {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  gap: 16px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
   align-items: start;
 }
 
-.studio-grid.no-selection {
-  grid-template-columns: minmax(0, 1fr) 356px;
+.zone-title-left {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.zone-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Horizontal Queue Strip */
+.queue-strip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.queue-strip:empty {
+  display: none;
+}
+
+.queue-strip .queue-item {
+  flex: 0 0 auto;
+  min-width: 196px;
+  max-width: 240px;
+}
+
+.ai-score-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ai-score-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--fg-muted);
+}
+
+.live-controls-row {
+  display: grid;
+  grid-template-columns: 1fr 200px;
+  gap: 16px;
+  align-items: start;
+}
+
+.motion-grid.cols-6 {
+  grid-template-columns: repeat(6, 1fr);
+}
+
+.motion-grid.cols-6 .motion-card {
+  align-items: center;
+  text-align: center;
+  padding: 8px 6px;
+}
+
+.duration-col {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.ui-btn-lg {
+  height: 42px !important;
+  font-size: 14px !important;
+}
+
+.output-card {
+  margin-top: 14px;
 }
 
 /* Card Primitive */
@@ -286,7 +386,12 @@ input:focus-visible {
   border: 1px dashed var(--border-strong);
   background: var(--surface-2);
   border-radius: 8px;
-  padding: 24px 16px;
+  padding: 36px 16px;
+  min-height: 200px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   text-align: center;
   cursor: pointer;
   transition: border-color 0.15s ease, background 0.15s ease;
@@ -296,14 +401,6 @@ input:focus-visible {
 [data-slot="dropzone"].dropzone[data-state="dragover"] {
   border-color: var(--fg);
   background: var(--surface-hover);
-}
-
-.studio-grid.no-selection .dropzone {
-  min-height: 460px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
 }
 
 .dropzone-icon {
@@ -1143,34 +1240,39 @@ input:focus-visible {
 }
 
 /* Responsive */
-@media (max-width: 1180px) {
-  .studio-grid {
-    grid-template-columns: 240px 1fr;
+@media (max-width: 820px) {
+  .clean-bar {
+    grid-template-columns: 1fr;
   }
-  .studio-grid.no-selection {
-    grid-template-columns: minmax(0, 1fr) 330px;
+  .live-controls-row {
+    grid-template-columns: 1fr;
   }
-  .controls-panel {
-    grid-column: 1 / -1;
-  }
-  .studio-grid.no-selection .controls-panel {
-    grid-column: auto;
+  .motion-grid.cols-6 {
+    grid-template-columns: repeat(3, 1fr);
   }
 }
 
-@media (max-width: 780px) {
+@media (max-width: 640px) {
+  .app-shell {
+    padding: 12px 12px 28px;
+  }
   .topbar {
     flex-direction: column;
     align-items: flex-start;
   }
-  .studio-grid,
-  .studio-grid.no-selection {
-    grid-template-columns: 1fr;
+  .flow-card-head {
+    flex-direction: column;
+    align-items: stretch;
   }
-  .studio-grid.no-selection .dropzone {
-    min-height: 220px;
+  .mode-seg {
+    min-width: 0;
+    width: 100%;
   }
-  .cards-row {
-    grid-template-columns: 1fr;
+  .stage-toolbar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .motion-grid.cols-6 {
+    grid-template-columns: repeat(2, 1fr);
   }
 }

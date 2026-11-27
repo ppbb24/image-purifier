@@ -43,7 +43,7 @@
             <rect width="14" height="20" x="5" y="2" rx="2" ry="2"></rect>
             <path d="M12 18h.01"></path>
           </svg>
-          <span>导入手机攻略</span>
+          <span>导入攻略</span>
         </button>
 
         <button id="btnBatchProcess" class="ui-btn" data-slot="button" data-variant="outline" disabled>
@@ -59,151 +59,27 @@
             <polyline points="7 10 12 15 17 10"></polyline>
             <line x1="12" x2="12" y1="15" y2="3"></line>
           </svg>
-          <span>打包下载</span>
+          <span>批量导出</span>
         </button>
       </div>
     </header>
 
-    <!-- Main Studio Layout -->
-    <main id="studioGrid" class="studio-grid no-selection">
-      <!-- Left: Upload + Queue -->
-      <section class="ui-card queue-panel" data-slot="card">
-        <div class="card-header">
-          <h2>图片队列</h2>
-          <button id="btnClearAll" class="ui-btn" data-slot="button" data-variant="ghost" data-size="xs" style="display:none;">清空</button>
-        </div>
-
-        <div id="dropzone" class="dropzone" data-slot="dropzone" role="button" tabindex="0" aria-label="上传图片">
-          <input id="fileInput" type="file" accept="image/*" multiple hidden />
-          <div class="dropzone-icon" aria-hidden="true">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-              <polyline points="17 8 12 3 7 8"></polyline>
-              <line x1="12" x2="12" y1="3" y2="15"></line>
-            </svg>
-          </div>
-          <div class="dropzone-title">拖拽图片到这里，或点击选择</div>
-          <div class="dropzone-hint">JPG · PNG · WebP · HEIC — 支持批量上传</div>
-        </div>
-
-        <div id="queueList" class="queue-list" role="listbox" aria-label="已上传图片列表"></div>
-      </section>
-
-      <!-- Center: Preview + Diagnostics + Output -->
-      <section id="stagePanel" class="ui-card stage-panel" data-slot="card" style="display:none;">
-        <div id="activeStage" class="active-stage">
-          <!-- Preview Header -->
-          <div class="stage-toolbar">
-            <div class="ui-tabs-list" data-slot="tabs-list" role="tablist">
-              <button id="tabLivePreview" class="ui-tab" data-slot="tabs-trigger" role="tab" aria-selected="true" data-state="active">实况动效预览</button>
-              <button id="tabVideoPreview" class="ui-tab" data-slot="tabs-trigger" role="tab" aria-selected="false" data-state="inactive" style="display:none;">导出 MOV 播放</button>
-            </div>
-            <div class="stage-meta-inline mono" id="stageDimensions"></div>
-          </div>
-
-          <!-- Preview Canvas -->
-          <div class="preview-frame-wrap">
-            <div id="previewStage" class="preview-stage">
-              <div class="live-pill" id="livePill" data-slot="badge">
-                <span class="live-dot"></span>
-                <span class="mono">LIVE</span>
-              </div>
-              <img id="previewImg" alt="预览图" />
-              <video id="previewVideo" controls loop playsinline muted style="display:none;"></video>
-              <button id="btnPlayPreview" class="preview-play-btn" data-slot="button" data-variant="overlay" title="点击预览实况动画">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
-                <span>预览动效</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Diagnostics & Result Cards -->
-          <div class="cards-row">
-            <!-- Before / After Risk Report -->
-            <div class="sub-card" data-slot="card">
-              <div class="card-title-row">
-                <h4>AI 痕迹检测</h4>
-                <div id="riskBadgeWrap" class="risk-badges"></div>
-              </div>
-              <div id="findingsList" class="findings-list"></div>
-              <div id="metaGrid" class="meta-grid"></div>
-            </div>
-
-            <!-- Output & Download Card -->
-            <div class="sub-card" id="outputCard" data-slot="card">
-              <div class="card-title-row">
-                <h4>导出结果</h4>
-                <span id="outputStatus" class="ui-badge" data-slot="badge" data-variant="subtle">待处理</span>
-              </div>
-              <div id="outputEmpty" class="output-empty">
-                在右侧配置参数后，点击「开始处理当前图片」即可生成。
-              </div>
-              <div id="outputReady" style="display:none;">
-                <div id="cleanedSteps" class="cleaned-steps"></div>
-                <div id="downloadButtons" class="download-buttons"></div>
-                <div id="liveSaveTip" class="control-hint" style="display:none;margin:0 0 10px;">
-                  无 Mac 的 iPhone 用户：只下载 <b>.MOV 视频</b>，用 <b>intoLive / 剪映 / Live 壁纸</b> 5 秒一键转实况存相册。
-                </div>
-                <div class="output-actions-bar">
-                  <button id="btnImportPhotos" class="ui-btn ui-btn-block" data-slot="button" data-variant="primary" style="display:none;">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                      <rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect>
-                      <circle cx="9" cy="9" r="2"></circle>
-                      <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"></path>
-                    </svg>
-                    <span>一键写入 Mac 照片 App</span>
-                  </button>
-                  <button id="btnQRTransfer" class="ui-btn ui-btn-block" data-slot="button" data-variant="outline">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                      <rect width="5" height="5" x="3" y="3" rx="1"></rect>
-                      <rect width="5" height="5" x="16" y="3" rx="1"></rect>
-                      <rect width="5" height="5" x="3" y="16" rx="1"></rect>
-                      <path d="M21 16h-3a2 2 0 0 0-2 2v3"></path>
-                      <path d="M21 21v.01"></path>
-                      <path d="M12 7v3a2 2 0 0 1-2 2H7"></path>
-                      <path d="M3 12h.01"></path>
-                      <path d="M12 3h.01"></path>
-                      <path d="M12 16v.01"></path>
-                      <path d="M16 12h1"></path>
-                      <path d="M21 12v.01"></path>
-                      <path d="M12 21v-1"></path>
-                    </svg>
-                    <span>扫码传到手机</span>
-                  </button>
-                  <button id="btnRevealFinder" class="ui-btn ui-btn-block" data-slot="button" data-variant="outline" style="display:none;">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path>
-                    </svg>
-                    <span>在访达中打开（隔空投送）</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Right: Settings Panel -->
-      <aside class="ui-card controls-panel" data-slot="card">
-        <div class="card-header">
-          <h2>处理参数</h2>
-        </div>
-
-        <!-- Mode -->
-        <div class="control-group">
-          <label class="control-label">处理模式</label>
-          <div class="ui-segmented" id="modeGroup" data-slot="tabs-list" role="radiogroup" aria-label="处理模式">
+    <!-- Single-Flow Vertical Studio Layout -->
+    <main id="studioGrid" class="studio-flow no-selection">
+      <!-- 1. 处理方式 (最上面) -->
+      <section class="ui-card flow-card" data-slot="card">
+        <div class="flow-card-head">
+          <h2>处理方式</h2>
+          <div class="ui-segmented mode-seg" id="modeGroup" data-slot="tabs-list" role="radiogroup" aria-label="处理模式">
             <button class="ui-seg-btn" data-slot="tabs-trigger" role="radio" aria-checked="true" data-state="active" data-value="clean_and_live">去水印 + Live</button>
             <button class="ui-seg-btn" data-slot="tabs-trigger" role="radio" aria-checked="false" data-state="inactive" data-value="clean_only">仅去暗水印</button>
             <button class="ui-seg-btn" data-slot="tabs-trigger" role="radio" aria-checked="false" data-state="inactive" data-value="live_only">仅转 Live</button>
           </div>
         </div>
 
-        <!-- Clean Section -->
-        <div id="cleanSection" class="control-section">
-          <div class="section-title">AI 去暗水印</div>
-
-          <div class="control-group">
+        <!-- AI 去暗水印参数 -->
+        <div id="cleanSection" class="clean-bar">
+          <div class="clean-col">
             <label class="control-label">净化强度</label>
             <div class="ui-segmented cols-4" id="strengthGroup" data-slot="tabs-list" role="radiogroup" aria-label="净化强度">
               <button class="ui-seg-btn" data-slot="tabs-trigger" role="radio" aria-checked="false" data-state="inactive" data-value="light">轻度无损</button>
@@ -216,7 +92,7 @@
             </div>
           </div>
 
-          <div class="control-group">
+          <div class="clean-col exif-col">
             <div class="toggle-row">
               <label class="control-label" for="btnSimulateCamera" style="margin:0;">伪装真机 EXIF</label>
               <button id="btnSimulateCamera" type="button" class="ui-switch" data-slot="switch" role="switch" aria-checked="true" data-state="checked">
@@ -235,69 +111,185 @@
             </div>
           </div>
         </div>
+      </section>
 
-        <!-- Live Photo Section -->
-        <div id="liveSection" class="control-section">
-          <div class="section-title">Live 实况图</div>
+      <!-- 2. 图像区 (上传 + 队列 + 预览 + AI 痕迹分数条) -->
+      <section class="ui-card flow-card image-zone" data-slot="card">
+        <div class="card-header">
+          <div class="zone-title-left">
+            <h2>图像区</h2>
+            <div class="stage-meta-inline mono" id="stageDimensions"></div>
+          </div>
+          <div class="zone-head-actions">
+            <button id="btnAddMore" class="ui-btn" data-slot="button" data-variant="outline" data-size="xs" style="display:none;">+ 继续添加</button>
+            <button id="btnClearAll" class="ui-btn" data-slot="button" data-variant="ghost" data-size="xs" style="display:none;">清空</button>
+          </div>
+        </div>
 
-          <div class="control-group">
-            <label class="control-label">目标格式</label>
-            <div class="ui-segmented" id="liveFormatGroup" data-slot="tabs-list" role="radiogroup" aria-label="目标格式">
+        <!-- Upload Dropzone (collapses into compact bar once images are added) -->
+        <div id="dropzone" class="dropzone" data-slot="dropzone" role="button" tabindex="0" aria-label="上传图片">
+          <input id="fileInput" type="file" accept="image/*" multiple hidden />
+          <div class="dropzone-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" x2="12" y1="3" y2="15"></line>
+            </svg>
+          </div>
+          <div class="dropzone-title">拖拽图片到这里，或点击选择</div>
+          <div class="dropzone-hint">JPG · PNG · WebP · HEIC — 支持批量上传</div>
+        </div>
+
+        <!-- Horizontal Thumbnail Queue -->
+        <div id="queueList" class="queue-strip" role="listbox" aria-label="已上传图片列表"></div>
+
+        <!-- Active Image Preview + Minimal AI Score Bar -->
+        <div id="stagePanel" class="stage-panel" style="display:none;">
+          <div id="activeStage" class="active-stage">
+            <div class="stage-toolbar">
+              <div class="ui-tabs-list" data-slot="tabs-list" role="tablist">
+                <button id="tabLivePreview" class="ui-tab" data-slot="tabs-trigger" role="tab" aria-selected="true" data-state="active">实况动效预览</button>
+                <button id="tabVideoPreview" class="ui-tab" data-slot="tabs-trigger" role="tab" aria-selected="false" data-state="inactive" style="display:none;">导出 MOV 播放</button>
+              </div>
+              <!-- AI 痕迹检测：极简评分条 -->
+              <div class="ai-score-strip">
+                <span class="ai-score-label">AI 痕迹检测</span>
+                <div id="riskBadgeWrap" class="risk-badges"></div>
+              </div>
+            </div>
+
+            <div class="preview-frame-wrap">
+              <div id="previewStage" class="preview-stage">
+                <div class="live-pill" id="livePill" data-slot="badge">
+                  <span class="live-dot"></span>
+                  <span class="mono">LIVE</span>
+                </div>
+                <img id="previewImg" alt="预览图" />
+                <video id="previewVideo" controls loop playsinline muted style="display:none;"></video>
+                <button id="btnPlayPreview" class="preview-play-btn" data-slot="button" data-variant="overlay" title="点击预览实况动画">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+                  <span>预览动效</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Live 实况图 + 操作按钮 & 导出结果 -->
+      <section class="ui-card flow-card" data-slot="card">
+        <div id="liveSection" class="live-section-body">
+          <div class="flow-card-head">
+            <h2>Live 实况图</h2>
+            <div class="ui-segmented mode-seg" id="liveFormatGroup" data-slot="tabs-list" role="radiogroup" aria-label="目标格式">
               <button class="ui-seg-btn" data-slot="tabs-trigger" role="radio" aria-checked="true" data-state="active" data-value="apple">苹果 Live</button>
               <button class="ui-seg-btn" data-slot="tabs-trigger" role="radio" aria-checked="false" data-state="inactive" data-value="android">安卓 / 鸿蒙</button>
               <button class="ui-seg-btn" data-slot="tabs-trigger" role="radio" aria-checked="false" data-state="inactive" data-value="both">两者都要</button>
             </div>
-            <div id="formatDesc" class="control-hint">
-              纯手机用户只下 .MOV 用 intoLive / 剪映 5 秒转实况；有 Mac 可同时下 .JPG+.MOV 写入「照片」App 自动合成实况。
-            </div>
+          </div>
+          <div id="formatDesc" class="control-hint" style="margin-bottom:14px;">
+            纯手机用户只下 .MOV 用 intoLive / 剪映 5 秒转实况；有 Mac 可同时下 .JPG+.MOV 写入「照片」App 自动合成实况。
           </div>
 
-          <div class="control-group">
-            <label class="control-label">动态效果</label>
-            <div class="motion-grid" id="motionGroup" data-slot="radio-group" role="radiogroup" aria-label="动态效果">
-              <button class="motion-card" data-slot="radio-item" role="radio" aria-checked="true" data-state="active" data-value="subtle_breath">
-                <span class="m-name">微呼吸</span>
-                <span class="m-sub">极微缩放 · 保构图</span>
-              </button>
-              <button class="motion-card" data-slot="radio-item" role="radio" aria-checked="false" data-state="inactive" data-value="handheld">
-                <span class="m-name">手持微晃</span>
-                <span class="m-sub">模拟真机实拍感</span>
-              </button>
-              <button class="motion-card" data-slot="radio-item" role="radio" aria-checked="false" data-state="inactive" data-value="zoom_in">
-                <span class="m-name">缓慢推镜</span>
-                <span class="m-sub">平滑缓入放大</span>
-              </button>
-              <button class="motion-card" data-slot="radio-item" role="radio" aria-checked="false" data-state="inactive" data-value="zoom_out">
-                <span class="m-name">缓慢拉远</span>
-                <span class="m-sub">从近景缓出</span>
-              </button>
-              <button class="motion-card" data-slot="radio-item" role="radio" aria-checked="false" data-state="inactive" data-value="pan_lr">
-                <span class="m-name">微平移</span>
-                <span class="m-sub">水平轻微运镜</span>
-              </button>
-              <button class="motion-card" data-slot="radio-item" role="radio" aria-checked="false" data-state="inactive" data-value="static">
-                <span class="m-name">纯静态</span>
-                <span class="m-sub">零位移仅封装</span>
-              </button>
+          <div class="live-controls-row">
+            <div class="motion-col">
+              <label class="control-label">动态效果</label>
+              <div class="motion-grid cols-6" id="motionGroup" data-slot="radio-group" role="radiogroup" aria-label="动态效果">
+                <button class="motion-card" data-slot="radio-item" role="radio" aria-checked="true" data-state="active" data-value="subtle_breath">
+                  <span class="m-name">微呼吸</span>
+                  <span class="m-sub">极微缩放</span>
+                </button>
+                <button class="motion-card" data-slot="radio-item" role="radio" aria-checked="false" data-state="inactive" data-value="handheld">
+                  <span class="m-name">手持微晃</span>
+                  <span class="m-sub">真机实拍感</span>
+                </button>
+                <button class="motion-card" data-slot="radio-item" role="radio" aria-checked="false" data-state="inactive" data-value="zoom_in">
+                  <span class="m-name">缓慢推镜</span>
+                  <span class="m-sub">平滑放大</span>
+                </button>
+                <button class="motion-card" data-slot="radio-item" role="radio" aria-checked="false" data-state="inactive" data-value="zoom_out">
+                  <span class="m-name">缓慢拉远</span>
+                  <span class="m-sub">从近景缓出</span>
+                </button>
+                <button class="motion-card" data-slot="radio-item" role="radio" aria-checked="false" data-state="inactive" data-value="pan_lr">
+                  <span class="m-name">微平移</span>
+                  <span class="m-sub">水平运镜</span>
+                </button>
+                <button class="motion-card" data-slot="radio-item" role="radio" aria-checked="false" data-state="inactive" data-value="static">
+                  <span class="m-name">纯静态</span>
+                  <span class="m-sub">零位移封装</span>
+                </button>
+              </div>
             </div>
-          </div>
 
-          <div class="control-group">
-            <div class="range-header">
-              <label class="control-label" for="rngDuration" style="margin:0;">视频时长</label>
-              <span id="durationVal" class="range-val mono">2.5s</span>
+            <div class="duration-col">
+              <div class="range-header">
+                <label class="control-label" for="rngDuration" style="margin:0;">视频时长</label>
+                <span id="durationVal" class="range-val mono">2.5s</span>
+              </div>
+              <input id="rngDuration" type="range" min="1.5" max="4.0" step="0.5" value="2.5" class="ui-slider" data-slot="slider" />
             </div>
-            <input id="rngDuration" type="range" min="1.5" max="4.0" step="0.5" value="2.5" class="ui-slider" data-slot="slider" />
           </div>
         </div>
 
+        <!-- Primary Action CTA -->
         <div class="cta-wrap">
-          <button id="btnProcessCurrent" class="ui-btn ui-btn-block" data-slot="button" data-variant="primary" disabled>
+          <button id="btnProcessCurrent" class="ui-btn ui-btn-block ui-btn-lg" data-slot="button" data-variant="primary" disabled>
             开始处理当前图片
           </button>
           <p class="privacy-note">100% 本地浏览器处理 · 图片不上传云端</p>
         </div>
-      </aside>
+
+        <!-- Output & Download Card -->
+        <div class="sub-card output-card" id="outputCard" data-slot="card" style="display:none;">
+          <div class="card-title-row">
+            <h4>导出结果</h4>
+            <span id="outputStatus" class="ui-badge" data-slot="badge" data-variant="subtle">待处理</span>
+          </div>
+          <div id="outputEmpty" class="output-empty">
+            点击上方「开始处理当前图片」即可生成。
+          </div>
+          <div id="outputReady" style="display:none;">
+            <div id="downloadButtons" class="download-buttons"></div>
+            <div id="liveSaveTip" class="control-hint" style="display:none;margin:0 0 10px;">
+              无 Mac 的 iPhone 用户：只下载 <b>.MOV 视频</b>，用 <b>intoLive / 剪映 / Live 壁纸</b> 5 秒一键转实况存相册。
+            </div>
+            <div class="output-actions-bar">
+              <button id="btnImportPhotos" class="ui-btn ui-btn-block" data-slot="button" data-variant="primary" style="display:none;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect>
+                  <circle cx="9" cy="9" r="2"></circle>
+                  <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"></path>
+                </svg>
+                <span>一键写入 Mac 照片 App</span>
+              </button>
+              <button id="btnQRTransfer" class="ui-btn ui-btn-block" data-slot="button" data-variant="outline">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <rect width="5" height="5" x="3" y="3" rx="1"></rect>
+                  <rect width="5" height="5" x="16" y="3" rx="1"></rect>
+                  <rect width="5" height="5" x="3" y="16" rx="1"></rect>
+                  <path d="M21 16h-3a2 2 0 0 0-2 2v3"></path>
+                  <path d="M21 21v.01"></path>
+                  <path d="M12 7v3a2 2 0 0 1-2 2H7"></path>
+                  <path d="M3 12h.01"></path>
+                  <path d="M12 3h.01"></path>
+                  <path d="M12 16v.01"></path>
+                  <path d="M16 12h1"></path>
+                  <path d="M21 12v.01"></path>
+                  <path d="M12 21v-1"></path>
+                </svg>
+                <span>扫码传到手机</span>
+              </button>
+              <button id="btnRevealFinder" class="ui-btn ui-btn-block" data-slot="button" data-variant="outline" style="display:none;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path>
+                </svg>
+                <span>在访达中打开（隔空投送）</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
     </main>
   </div>
 
