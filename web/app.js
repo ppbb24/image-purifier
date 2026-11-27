@@ -932,25 +932,53 @@ function renderStage() {
       motion_jpg: "安卓/鸿蒙动态照片 (.JPG)",
     };
 
+    const files = item.result.files || [];
     let btnsHTML = "";
-    if (item.result.zipUrl) {
-      const zipAttr = item.result.zipFilename ? `download="${item.result.zipFilename}"` : "";
+    if (files.length > 1) {
+      const totalSize = files.reduce((acc, f) => acc + (f.size || 0), 0);
       btnsHTML += `
-        <a class="dl-link primary-dl" href="${item.result.zipUrl}" ${zipAttr}>
-          <span>打包下载全部文件 (.ZIP)</span>
-          <span class="dl-size">ZIP</span>
-        </a>`;
+        <button type="button" id="btnOneClickDl" class="dl-link primary-dl" style="width:100%;cursor:pointer;font-family:inherit;">
+          <span>一键下载全部 (${files.length} 个文件，免解压)</span>
+          <span class="dl-size">${formatBytes(totalSize)}</span>
+        </button>`;
     }
-    for (const f of item.result.files) {
+    for (let idx = 0; idx < files.length; idx++) {
+      const f = files[idx];
+      const cls = files.length === 1 ? "dl-link primary-dl" : "dl-link";
+      const labelText = files.length === 1 ? `一键下载 · ${kindLabel[f.kind] || f.filename}` : kindLabel[f.kind] || f.filename;
       btnsHTML += `
-        <a class="dl-link" href="${f.downloadUrl}" download="${f.filename}">
-          <span>${kindLabel[f.kind] || f.filename}</span>
+        <a class="${cls}" href="${f.downloadUrl}" download="${f.filename}">
+          <span>${labelText}</span>
           <span class="dl-size">${formatBytes(f.size)}</span>
         </a>`;
     }
+    if (item.result.zipUrl) {
+      const zipAttr = item.result.zipFilename ? `download="${item.result.zipFilename}"` : "";
+      btnsHTML += `
+        <a class="dl-link" href="${item.result.zipUrl}" ${zipAttr}>
+          <span>打包下载 (.ZIP)</span>
+          <span class="dl-size">ZIP</span>
+        </a>`;
+    }
     downloadButtons.innerHTML = btnsHTML;
+    const oneClickBtn = $("btnOneClickDl");
+    if (oneClickBtn) {
+      oneClickBtn.onclick = () => {
+        files.forEach((f, i) => {
+          setTimeout(() => {
+            const a = document.createElement("a");
+            a.href = f.downloadUrl;
+            a.download = f.filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+          }, i * 220);
+        });
+        showToast(`已开始一键下载 ${files.length} 个文件`);
+      };
+    }
     if (liveSaveTip) {
-      const hasMov = item.result.files.some((f) => f.kind === "live_mov");
+      const hasMov = files.some((f) => f.kind === "live_mov");
       liveSaveTip.style.display = hasMov && state.runtime === "browser" ? "block" : "none";
     }
   } else if (item.status === "error") {
