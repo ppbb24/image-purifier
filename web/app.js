@@ -16,7 +16,7 @@ const state = {
   serverPort: null,
   items: [], // { id, filename, stem, file, previewUrl, inspect, status, statusText, result, error, objectUrls[] }
   activeId: null,
-  mode: "clean_and_live",
+  mode: "live_only",
   strength: "standard",
   simulateCamera: true,
   cameraProfile: "iphone16pro",

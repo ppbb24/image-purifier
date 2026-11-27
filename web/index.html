@@ -54,14 +54,14 @@
         <div class="flow-card-head">
           <h2>处理方式</h2>
           <div class="ui-segmented mode-seg" id="modeGroup" data-slot="tabs-list" role="radiogroup" aria-label="处理模式">
-            <button class="ui-seg-btn" data-slot="tabs-trigger" role="radio" aria-checked="true" data-state="active" data-value="clean_and_live">去水印 + Live</button>
+            <button class="ui-seg-btn" data-slot="tabs-trigger" role="radio" aria-checked="true" data-state="active" data-value="live_only">仅转 Live</button>
+            <button class="ui-seg-btn" data-slot="tabs-trigger" role="radio" aria-checked="false" data-state="inactive" data-value="clean_and_live">去水印 + Live</button>
             <button class="ui-seg-btn" data-slot="tabs-trigger" role="radio" aria-checked="false" data-state="inactive" data-value="clean_only">仅去暗水印</button>
-            <button class="ui-seg-btn" data-slot="tabs-trigger" role="radio" aria-checked="false" data-state="inactive" data-value="live_only">仅转 Live</button>
           </div>
         </div>
 
         <!-- AI 去暗水印参数 -->
-        <div id="cleanSection" class="clean-bar">
+        <div id="cleanSection" class="clean-bar" style="display:none;">
           <div class="clean-col">
             <label class="control-label">净化强度</label>
             <div class="ui-segmented cols-4" id="strengthGroup" data-slot="tabs-list" role="radiogroup" aria-label="净化强度">
@@ -240,7 +240,7 @@
               <ul class="live-tip-list">
                 <li>
                   <span class="live-tip-tag">仅用 iPhone</span>
-                  <span>只下载 <code>.MOV</code> 视频，用 <a class="app-link" href="https://apps.apple.com/app/intolive-live-wallpapers/id1061859052" target="_blank" rel="noopener noreferrer">intoLive</a> 或 <a class="app-link" href="https://apps.apple.com/cn/app/id1450160675" target="_blank" rel="noopener noreferrer">剪映</a> 5 秒一键转为实况照片。</span>
+                  <span>只下载 <code>.MOV</code> 视频，用 <a class="app-link" href="https://apps.apple.com/app/intolive-live-wallpapers/id1061859052" target="_blank" rel="noopener noreferrer">intoLive<svg class="ext-arrow" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a> 或 <a class="app-link" href="https://apps.apple.com/cn/app/id1450160675" target="_blank" rel="noopener noreferrer">剪映<svg class="ext-arrow" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a> 5 秒一键转为实况照片。</span>
                 </li>
                 <li>
                   <span class="live-tip-tag">有 Mac 电脑</span>
@@ -286,7 +286,7 @@
           <h4>iPhone 纯手机操作</h4>
           <ol>
             <li>处理完成后，<b>只需下载 1 个 <code>.MOV</code> 视频</b>（已去暗水印并带实况动效）。</li>
-            <li>用免费的 <a class="app-link" href="https://apps.apple.com/app/intolive-live-wallpapers/id1061859052" target="_blank" rel="noopener noreferrer">intoLive</a> / Live 壁纸 / <a class="app-link" href="https://apps.apple.com/cn/app/id1450160675" target="_blank" rel="noopener noreferrer">剪映</a> 一键「转为实况照片」存入相册，全程 5 秒无需电脑。</li>
+            <li>用免费的 <a class="app-link" href="https://apps.apple.com/app/intolive-live-wallpapers/id1061859052" target="_blank" rel="noopener noreferrer">intoLive<svg class="ext-arrow" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a> / Live 壁纸 / <a class="app-link" href="https://apps.apple.com/cn/app/id1450160675" target="_blank" rel="noopener noreferrer">剪映<svg class="ext-arrow" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a> 一键「转为实况照片」存入相册，全程 5 秒无需电脑。</li>
           </ol>
         </div>
 

@@ -428,6 +428,9 @@ input:focus-visible {
 }
 
 .app-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   color: var(--fg);
   font-weight: 600;
   text-decoration: underline;
@@ -436,9 +439,19 @@ input:focus-visible {
   transition: color 0.14s ease, text-decoration-color 0.14s ease;
 }
 
+.app-link .ext-arrow {
+  opacity: 0.72;
+  transition: transform 0.14s ease, opacity 0.14s ease;
+}
+
 .app-link:hover {
   color: var(--blue);
   text-decoration-color: var(--blue);
+}
+
+.app-link:hover .ext-arrow {
+  opacity: 1;
+  transform: translate(1px, -1px);
 }
 
 .live-tip-list code {
