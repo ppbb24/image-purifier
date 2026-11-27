@@ -6,11 +6,16 @@
  *  - Binary JPEG EXIF + iPhone Camera + Apple MakerNote (Tag 0x0011 ContentIdentifier UUID) writer
  *  - Android / HarmonyOS Motion Photo (GCamera MotionPhoto + MicroVideo XMP + appended MP4)
  *  - Pure-JS PKZIP (STORE) archive builder for single & batch downloads
- *  - Lazy-loaded single-threaded FFmpeg.wasm encoder for .MOV (Apple Live) & .MP4 (Android Motion)
+ *  - Hardware-accelerated WebCodecs H.264 encoder + Pure-JS QuickTime (.MOV, with mdta + mebx still-image-time) & ISO (.MP4) muxer
+ *  - Repaired FFmpeg.wasm inline Blob Worker fallback for browsers without WebCodecs H.264
  */
 
 export const MAX_FILE_SIZE_MB = 20;
 export const MAX_QUEUE_SIZE = 20;
+
+export function hasWebCodecsSupport() {
+  return typeof VideoEncoder === "function" && typeof VideoFrame === "function";
+}
 
 // ============================================================================
 // 1. CRC32 & Pure-JS PKZIP (STORE) Builder
@@ -71,7 +76,7 @@ export function createZipBlob(entries) {
     cv.setUint16(8, 0x0800, true);
     cv.setUint16(10, 0, true);
     cv.setUint16(12, 0, true);
-    cv.setUint16(14, 0, true);
+    cv.setUint16(14, crc, true);
     cv.setUint32(16, crc, true);
     cv.setUint32(20, size, true);
     cv.setUint32(24, size, true);
@@ -205,7 +210,17 @@ export async function inspectImageBlob(blob, filename = "image.png") {
   }
 
   // Simple camera EXIF heuristics in raw header
-  if (lower.includes("apple\0") || lower.includes("iphone") || lower.includes("canon") || lower.includes("sony") || lower.includes("nikon") || lower.includes("fujifilm") || lower.includes("leica") || lower.includes("xiaomi") || lower.includes("huawei")) {
+  if (
+    lower.includes("iphone") ||
+    lower.includes("canon") ||
+    lower.includes("sony") ||
+    lower.includes("nikon") ||
+    lower.includes("fujifilm") ||
+    lower.includes("leica") ||
+    lower.includes("xiaomi") ||
+    lower.includes("huawei") ||
+    (lower.includes("apple\0") && lower.includes("lens"))
+  ) {
     hasCameraExif = true;
     if (lower.includes("iphone 16 pro")) summary["拍摄设备"] = "iPhone 16 Pro";
     else if (lower.includes("iphone 15 pro")) summary["拍摄设备"] = "iPhone 15 Pro";
@@ -329,12 +344,15 @@ function buildExifAPP1(width, height, simulateCamera, cameraProfile, contentIden
   };
   const prof = profiles[cameraProfile] || profiles.iphone16pro;
 
-  // Build Big-Endian TIFF ("MM\0\x2a")
-  // Helper to serialize an IFD
   const ifd0Entries = [];
   const exifEntries = [];
 
   if (simulateCamera && cameraProfile !== "none") {
+    const isoPool = [50, 64, 80, 100, 125];
+    const expPool = [60, 100, 120, 250];
+    const iso = isoPool[Math.floor(Math.random() * isoPool.length)];
+    const expDenom = expPool[Math.floor(Math.random() * expPool.length)];
+
     ifd0Entries.push({ tag: 0x010f, type: 2, data: enc.encode("Apple\0") });
     ifd0Entries.push({ tag: 0x0110, type: 2, data: enc.encode(prof.model + "\0") });
     ifd0Entries.push({ tag: 0x0112, type: 3, value: 1 }); // Orientation
@@ -344,19 +362,27 @@ function buildExifAPP1(width, height, simulateCamera, cameraProfile, contentIden
     ifd0Entries.push({ tag: 0x0131, type: 2, data: enc.encode(prof.sw + "\0") });
     ifd0Entries.push({ tag: 0x0132, type: 2, data: enc.encode(dateStr + "\0") });
 
-    exifEntries.push({ tag: 0x829a, type: 5, rational: [1, 120] }); // ExposureTime
+    exifEntries.push({ tag: 0x829a, type: 5, rational: [1, expDenom] }); // ExposureTime
     exifEntries.push({ tag: 0x829d, type: 5, rational: prof.fnum }); // FNumber
-    exifEntries.push({ tag: 0x8827, type: 3, value: 64 }); // ISO
+    exifEntries.push({ tag: 0x8827, type: 3, value: iso }); // ISO
     exifEntries.push({ tag: 0x9000, type: 7, data: enc.encode("0232") }); // ExifVersion
     exifEntries.push({ tag: 0x9003, type: 2, data: enc.encode(dateStr + "\0") });
     exifEntries.push({ tag: 0x9004, type: 2, data: enc.encode(dateStr + "\0") });
+    exifEntries.push({ tag: 0x9207, type: 3, value: 5 }); // MeteringMode Pattern
+    exifEntries.push({ tag: 0x9209, type: 3, value: 16 }); // Flash Off
     exifEntries.push({ tag: 0x920a, type: 5, rational: prof.focal }); // FocalLength
     exifEntries.push({ tag: 0xa001, type: 3, value: 1 }); // ColorSpace sRGB
     exifEntries.push({ tag: 0xa002, type: 4, value: width });
     exifEntries.push({ tag: 0xa003, type: 4, value: height });
+    exifEntries.push({ tag: 0xa402, type: 3, value: 0 }); // ExposureMode Auto
+    exifEntries.push({ tag: 0xa403, type: 3, value: 0 }); // WhiteBalance Auto
     exifEntries.push({ tag: 0xa405, type: 3, value: 24 }); // FocalLenIn35mm
     exifEntries.push({ tag: 0xa433, type: 2, data: enc.encode("Apple\0") });
     exifEntries.push({ tag: 0xa434, type: 2, data: enc.encode(prof.lens + "\0") });
+  } else if (contentIdentifier) {
+    // Apple ImageIO requires Make="Apple" in IFD0 to recognize Apple MakerNote (0x927c)
+    ifd0Entries.push({ tag: 0x010f, type: 2, data: enc.encode("Apple\0") });
+    ifd0Entries.push({ tag: 0x0112, type: 3, value: 1 });
   }
 
   if (contentIdentifier) {
@@ -448,14 +474,42 @@ function buildExifAPP1(width, height, simulateCamera, cameraProfile, contentIden
   return app1;
 }
 
-function injectSegmentAfterSOI(jpegBytes, segment) {
+function stripApp0AndInjectExif(jpegBytes, exifSegment) {
+  if (!exifSegment || jpegBytes.length < 4 || jpegBytes[0] !== 0xff || jpegBytes[1] !== 0xd8) {
+    return jpegBytes;
+  }
+  let restOffset = 2;
+  // Strip browser-default APP0 (JFIF) marker so JPEG header matches genuine camera EXIF structure
+  if (jpegBytes.length >= 6 && jpegBytes[2] === 0xff && jpegBytes[3] === 0xe0) {
+    const segLen = (jpegBytes[4] << 8) | jpegBytes[5];
+    if (segLen >= 2 && 4 + segLen <= jpegBytes.length) {
+      restOffset = 4 + segLen;
+    }
+  }
+  const tail = jpegBytes.subarray(restOffset);
+  const out = new Uint8Array(2 + exifSegment.length + tail.length);
+  out[0] = 0xff;
+  out[1] = 0xd8;
+  out.set(exifSegment, 2);
+  out.set(tail, 2 + exifSegment.length);
+  return out;
+}
+
+function injectAfterExifOrSOI(jpegBytes, segment) {
   if (!segment || jpegBytes.length < 4 || jpegBytes[0] !== 0xff || jpegBytes[1] !== 0xd8) {
     return jpegBytes;
   }
+  let insertPos = 2;
+  if (jpegBytes.length >= 6 && jpegBytes[2] === 0xff && jpegBytes[3] === 0xe1) {
+    const segLen = (jpegBytes[4] << 8) | jpegBytes[5];
+    if (segLen >= 2 && 4 + segLen <= jpegBytes.length) {
+      insertPos = 4 + segLen;
+    }
+  }
   const out = new Uint8Array(jpegBytes.length + segment.length);
-  out.set(jpegBytes.subarray(0, 2), 0);
-  out.set(segment, 2);
-  out.set(jpegBytes.subarray(2), 2 + segment.length);
+  out.set(jpegBytes.subarray(0, insertPos), 0);
+  out.set(segment, insertPos);
+  out.set(jpegBytes.subarray(insertPos), insertPos + segment.length);
   return out;
 }
 
@@ -603,12 +657,15 @@ export async function cleanImageInBrowser(fileBlob, options = {}) {
   let jpegBytes = new Uint8Array(await finalBlob.arrayBuffer());
   const exifAPP1 = buildExifAPP1(outW, outH, simulateCamera, cameraProfile, contentIdentifier);
   if (exifAPP1) {
-    jpegBytes = injectSegmentAfterSOI(jpegBytes, exifAPP1);
+    jpegBytes = stripApp0AndInjectExif(jpegBytes, exifAPP1);
   }
 
   summary.push("已彻底剥离原始 C2PA / XMP / PNG 文本块 / AI 元数据");
   if (simulateCamera && cameraProfile !== "none") {
     summary.push(`已写入真机拍摄 EXIF 信息 (${cameraProfile.toUpperCase()})`);
+  }
+  if (contentIdentifier) {
+    summary.push(`已注入 Apple Live Photo 实况配对标识 (${contentIdentifier.slice(0, 8)}…)`);
   }
 
   return {
@@ -665,7 +722,7 @@ export function createAndroidMotionPhotoBytes(stillJpegBytes, mp4Bytes) {
   app1.set(header, 4);
   app1.set(body, 4 + header.length);
 
-  const jpgWithXmp = injectSegmentAfterSOI(stillJpegBytes, app1);
+  const jpgWithXmp = injectAfterExifOrSOI(stillJpegBytes, app1);
   const combined = new Uint8Array(jpgWithXmp.length + mp4Bytes.length);
   combined.set(jpgWithXmp, 0);
   combined.set(mp4Bytes, jpgWithXmp.length);
@@ -673,7 +730,589 @@ export function createAndroidMotionPhotoBytes(stillJpegBytes, mp4Bytes) {
 }
 
 // ============================================================================
-// 6. Lazy-Loaded FFmpeg.wasm Video Encoder (Same-Origin Inline Blob Worker)
+// 6. Pure-JS ISO-BMFF / QuickTime (.MOV & .MP4) Muxer + Apple Live Metadata
+// ============================================================================
+const ASCII_ENC = new TextEncoder();
+
+function u8(...vals) {
+  return new Uint8Array(vals);
+}
+
+function u16be(v) {
+  return new Uint8Array([(v >>> 8) & 0xff, v & 0xff]);
+}
+
+function u32be(v) {
+  return new Uint8Array([(v >>> 24) & 0xff, (v >>> 16) & 0xff, (v >>> 8) & 0xff, v & 0xff]);
+}
+
+function ascii(s) {
+  return ASCII_ENC.encode(s);
+}
+
+function concatBytes(arrays) {
+  let total = 0;
+  for (const a of arrays) total += a.length;
+  const out = new Uint8Array(total);
+  let pos = 0;
+  for (const a of arrays) {
+    out.set(a, pos);
+    pos += a.length;
+  }
+  return out;
+}
+
+function mp4Box(type, ...payloads) {
+  const typeBytes = typeof type === "string" ? ascii(type) : type;
+  let bodyLen = 0;
+  for (const p of payloads) bodyLen += p.length;
+  const out = new Uint8Array(8 + bodyLen);
+  const total = 8 + bodyLen;
+  out[0] = (total >>> 24) & 0xff;
+  out[1] = (total >>> 16) & 0xff;
+  out[2] = (total >>> 8) & 0xff;
+  out[3] = total & 0xff;
+  out.set(typeBytes.subarray(0, 4), 4);
+  let pos = 8;
+  for (const p of payloads) {
+    out.set(p, pos);
+    pos += p.length;
+  }
+  return out;
+}
+
+function mp4FullBox(type, version, flags, ...payloads) {
+  const vf = u32be(((version & 0xff) << 24) | (flags & 0xffffff));
+  return mp4Box(type, vf, ...payloads);
+}
+
+function splitAnnexBNalus(bytes) {
+  const nalus = [];
+  let i = 0;
+  const n = bytes.length;
+  const findStart = (from) => {
+    for (let p = from; p + 3 <= n; p++) {
+      if (bytes[p] === 0 && bytes[p + 1] === 0) {
+        if (bytes[p + 2] === 1) return { pos: p, len: 3 };
+        if (p + 4 <= n && bytes[p + 2] === 0 && bytes[p + 3] === 1) return { pos: p, len: 4 };
+      }
+    }
+    return null;
+  };
+  let cur = findStart(0);
+  while (cur) {
+    const dataStart = cur.pos + cur.len;
+    const next = findStart(dataStart);
+    const dataEnd = next ? next.pos : n;
+    if (dataEnd > dataStart) {
+      nalus.push(bytes.subarray(dataStart, dataEnd));
+    }
+    cur = next;
+  }
+  return nalus;
+}
+
+function convertAnnexBToAvcSample(bytes) {
+  const nalus = splitAnnexBNalus(bytes);
+  let sps = null;
+  let pps = null;
+  const vclParts = [];
+  for (const nalu of nalus) {
+    const nalType = nalu[0] & 0x1f;
+    if (nalType === 7) sps = nalu;
+    else if (nalType === 8) pps = nalu;
+    else if (nalType !== 9) {
+      vclParts.push(u32be(nalu.length), nalu);
+    }
+  }
+  let avcC = null;
+  if (sps && pps && sps.length >= 4) {
+    avcC = concatBytes([
+      u8(1, sps[1], sps[2], sps[3], 0xff, 0xe1),
+      u16be(sps.length),
+      sps,
+      u8(1),
+      u16be(pps.length),
+      pps,
+    ]);
+  }
+  return { sampleBytes: concatBytes(vclParts), avcC };
+}
+
+function muxH264ToContainer({
+  samples, // [{ bytes: Uint8Array, timestamp: number (us), isKeyframe: boolean }]
+  avcCBytes,
+  width,
+  height,
+  fps,
+  fileType, // "mov" | "mp4"
+  contentIdentifier,
+}) {
+  const isMov = fileType === "mov";
+  const hasTimedMeta = Boolean(isMov && contentIdentifier);
+  const timescale = fps * 1000;
+  const frameDelta = 1000;
+  const totalDuration = samples.length * frameDelta;
+  const macNow = (Math.floor(Date.now() / 1000) + 2082844800) >>> 0;
+
+  const unityMatrix = concatBytes([
+    u32be(0x00010000), u32be(0), u32be(0),
+    u32be(0), u32be(0x00010000), u32be(0),
+    u32be(0), u32be(0), u32be(0x40000000),
+  ]);
+
+  // Check whether encoder produced reordered presentation timestamps (B-frames)
+  const ptsTicks = samples.map((s) => Math.round((s.timestamp * timescale) / 1_000_000));
+  let needCtts = false;
+  let minDiff = 0;
+  for (let k = 0; k < samples.length; k++) {
+    const diff = ptsTicks[k] - k * frameDelta;
+    if (Math.abs(diff) > 2) needCtts = true;
+    if (diff < minDiff) minDiff = diff;
+  }
+  const ctsShift = minDiff < 0 ? -minDiff : 0;
+
+  const keyframeIndices = [];
+  let totalVideoBytes = 0;
+  for (let k = 0; k < samples.length; k++) {
+    if (samples[k].isKeyframe) keyframeIndices.push(k + 1);
+    totalVideoBytes += samples[k].bytes.length;
+  }
+  if (keyframeIndices.length === 0) keyframeIndices.push(1);
+
+  // Timed metadata sample for Apple Live Photo ('still-image-time' = 0 SInt8)
+  const metaSampleBytes = hasTimedMeta ? concatBytes([u32be(9), u32be(1), u8(0)]) : null;
+
+  const ftyp = isMov
+    ? mp4Box("ftyp", ascii("qt  "), u32be(0x00000200), ascii("qt  "), ascii("isom"), ascii("avc1"), ascii("mp41"))
+    : mp4Box(
+        "ftyp",
+        ascii("mp42"),
+        u32be(0x00000200),
+        ascii("isom"),
+        ascii("iso2"),
+        ascii("avc1"),
+        ascii("mp41"),
+        ascii("mp42")
+      );
+
+  const buildMoov = (videoChunkOffset, metaChunkOffset) => {
+    const mvhd = mp4FullBox(
+      "mvhd",
+      0,
+      0,
+      u32be(macNow),
+      u32be(macNow),
+      u32be(timescale),
+      u32be(totalDuration),
+      u32be(0x00010000),
+      u16be(0x0100),
+      new Uint8Array(10),
+      unityMatrix,
+      new Uint8Array(24),
+      u32be(hasTimedMeta ? 3 : 2)
+    );
+
+    const moovChildren = [mvhd];
+
+    if (isMov && contentIdentifier) {
+      const cidKey = ascii("com.apple.quicktime.content.identifier");
+      const cidVal = ascii(contentIdentifier);
+      const metaHdlr = mp4FullBox("hdlr", 0, 0, u32be(0), ascii("mdta"), new Uint8Array(12), u8(0));
+      const metaKeys = mp4FullBox("keys", 0, 0, u32be(1), mp4Box("mdta", cidKey));
+      const metaIlst = mp4Box("ilst", mp4Box(u32be(1), mp4FullBox("data", 0, 1, u32be(0), cidVal)));
+      moovChildren.push(mp4Box("meta", metaHdlr, metaKeys, metaIlst));
+    }
+
+    // Track 1: H.264 Video
+    const tkhd1 = mp4FullBox(
+      "tkhd",
+      0,
+      isMov ? 0x00000f : 0x000003,
+      u32be(macNow),
+      u32be(macNow),
+      u32be(1),
+      u32be(0),
+      u32be(totalDuration),
+      new Uint8Array(8),
+      u16be(0),
+      u16be(0),
+      u16be(0),
+      u16be(0),
+      unityMatrix,
+      u32be(width << 16),
+      u32be(height << 16)
+    );
+
+    const mdhd1 = mp4FullBox(
+      "mdhd",
+      0,
+      0,
+      u32be(macNow),
+      u32be(macNow),
+      u32be(timescale),
+      u32be(totalDuration),
+      u16be(0x55c4),
+      u16be(0)
+    );
+
+    const hdlr1 = mp4FullBox(
+      "hdlr",
+      0,
+      0,
+      isMov ? ascii("mhlr") : u32be(0),
+      ascii("vide"),
+      new Uint8Array(12),
+      ascii("VideoHandler\0")
+    );
+
+    const vmhd1 = mp4FullBox("vmhd", 0, 1, u16be(0), u16be(0), u16be(0), u16be(0));
+    const dinf1 = mp4Box("dinf", mp4FullBox("dref", 0, 0, u32be(1), mp4FullBox("url ", 0, 1)));
+
+    const avc1Entry = mp4Box(
+      "avc1",
+      new Uint8Array(6),
+      u16be(1),
+      new Uint8Array(16),
+      u16be(width),
+      u16be(height),
+      u32be(0x00480000),
+      u32be(0x00480000),
+      u32be(0),
+      u16be(1),
+      new Uint8Array(32),
+      u16be(0x0018),
+      u16be(0xffff),
+      mp4Box("avcC", avcCBytes),
+      mp4Box("pasp", u32be(1), u32be(1))
+    );
+
+    const stsd1 = mp4FullBox("stsd", 0, 0, u32be(1), avc1Entry);
+    const stts1 = mp4FullBox("stts", 0, 0, u32be(1), u32be(samples.length), u32be(frameDelta));
+
+    const stblChildren = [stsd1, stts1];
+    if (needCtts) {
+      const cttsBuf = new Uint8Array(4 + samples.length * 8);
+      const cdv = new DataView(cttsBuf.buffer);
+      cdv.setUint32(0, samples.length, false);
+      for (let k = 0; k < samples.length; k++) {
+        const ctsOffset = Math.max(0, ptsTicks[k] + ctsShift - k * frameDelta);
+        cdv.setUint32(4 + k * 8, 1, false);
+        cdv.setUint32(8 + k * 8, ctsOffset, false);
+      }
+      stblChildren.push(mp4FullBox("ctts", 0, 0, cttsBuf));
+    }
+
+    const stssBuf = new Uint8Array(4 + keyframeIndices.length * 4);
+    const sdv = new DataView(stssBuf.buffer);
+    sdv.setUint32(0, keyframeIndices.length, false);
+    for (let i = 0; i < keyframeIndices.length; i++) {
+      sdv.setUint32(4 + i * 4, keyframeIndices[i], false);
+    }
+    stblChildren.push(mp4FullBox("stss", 0, 0, stssBuf));
+
+    const stsc1 = mp4FullBox("stsc", 0, 0, u32be(1), u32be(1), u32be(samples.length), u32be(1));
+    stblChildren.push(stsc1);
+
+    const stszBuf = new Uint8Array(8 + samples.length * 4);
+    const zdv = new DataView(stszBuf.buffer);
+    zdv.setUint32(0, 0, false);
+    zdv.setUint32(4, samples.length, false);
+    for (let k = 0; k < samples.length; k++) {
+      zdv.setUint32(8 + k * 4, samples[k].bytes.length, false);
+    }
+    stblChildren.push(mp4FullBox("stsz", 0, 0, stszBuf));
+
+    const stco1 = mp4FullBox("stco", 0, 0, u32be(1), u32be(videoChunkOffset));
+    stblChildren.push(stco1);
+
+    const trak1 = mp4Box(
+      "trak",
+      tkhd1,
+      mp4Box("mdia", mdhd1, hdlr1, mp4Box("minf", vmhd1, dinf1, mp4Box("stbl", ...stblChildren)))
+    );
+    moovChildren.push(trak1);
+
+    // Track 2: QuickTime Boxed Timed Metadata ('mebx' -> still-image-time) for Apple Live Photo
+    if (hasTimedMeta && metaSampleBytes) {
+      const stillKey = ascii("com.apple.quicktime.still-image-time");
+      const keyEntry = mp4Box(
+        u32be(1),
+        mp4Box("keyd", ascii("mdta"), stillKey),
+        mp4Box("dtyp", u32be(0), u32be(0x41)) // 0x41 = SInt8
+      );
+      const mebxEntry = mp4Box("mebx", new Uint8Array(6), u16be(1), mp4Box("keys", keyEntry));
+
+      const tkhd2 = mp4FullBox(
+        "tkhd",
+        0,
+        0x00000f,
+        u32be(macNow),
+        u32be(macNow),
+        u32be(2),
+        u32be(0),
+        u32be(totalDuration),
+        new Uint8Array(8),
+        u16be(0),
+        u16be(0),
+        u16be(0),
+        u16be(0),
+        unityMatrix,
+        u32be(0),
+        u32be(0)
+      );
+      const tref2 = mp4Box("tref", mp4Box("cdsc", u32be(1)));
+      const mdhd2 = mp4FullBox(
+        "mdhd",
+        0,
+        0,
+        u32be(macNow),
+        u32be(macNow),
+        u32be(timescale),
+        u32be(totalDuration),
+        u16be(0x55c4),
+        u16be(0)
+      );
+      const hdlr2 = mp4FullBox("hdlr", 0, 0, ascii("mhlr"), ascii("meta"), new Uint8Array(12), u8(0));
+      const gmhd2 = mp4Box(
+        "gmhd",
+        mp4FullBox("gmin", 0, 0, u16be(0x0040), u16be(0x8000), u16be(0x8000), u16be(0x8000), u16be(0), u16be(0))
+      );
+      const dinf2 = mp4Box("dinf", mp4FullBox("dref", 0, 0, u32be(1), mp4FullBox("url ", 0, 1)));
+      const stsd2 = mp4FullBox("stsd", 0, 0, u32be(1), mebxEntry);
+      const stts2 = mp4FullBox("stts", 0, 0, u32be(1), u32be(1), u32be(totalDuration));
+      const stsc2 = mp4FullBox("stsc", 0, 0, u32be(1), u32be(1), u32be(1), u32be(1));
+      const stsz2 = mp4FullBox("stsz", 0, 0, u32be(0), u32be(1), u32be(metaSampleBytes.length));
+      const stco2 = mp4FullBox("stco", 0, 0, u32be(1), u32be(metaChunkOffset));
+
+      const trak2 = mp4Box(
+        "trak",
+        tkhd2,
+        tref2,
+        mp4Box("mdia", mdhd2, hdlr2, mp4Box("minf", gmhd2, dinf2, mp4Box("stbl", stsd2, stts2, stsc2, stsz2, stco2)))
+      );
+      moovChildren.push(trak2);
+    }
+
+    return mp4Box("moov", ...moovChildren);
+  };
+
+  // First pass computes exact moov byte length so mdat follows moov (+faststart)
+  const dummyMoov = buildMoov(0, 0);
+  const mdatHeaderOffset = ftyp.length + dummyMoov.length;
+  const videoChunkOffset = mdatHeaderOffset + 8;
+  const metaChunkOffset = videoChunkOffset + totalVideoBytes;
+  const finalMoov = buildMoov(videoChunkOffset, metaChunkOffset);
+
+  const mdatPayloadLen = totalVideoBytes + (metaSampleBytes ? metaSampleBytes.length : 0);
+  const mdatHeader = concatBytes([u32be(8 + mdatPayloadLen), ascii("mdat")]);
+
+  const fileParts = [ftyp, finalMoov, mdatHeader];
+  for (const s of samples) fileParts.push(s.bytes);
+  if (metaSampleBytes) fileParts.push(metaSampleBytes);
+
+  return concatBytes(fileParts);
+}
+
+// ============================================================================
+// 7. Motion Curve & Frame Renderer Helper
+// ============================================================================
+function drawMotionFrame(ctx, img, srcW, srcH, vidW, vidH, baseFitScale, motion, t) {
+  const ease = 0.5 - 0.5 * Math.cos(t * Math.PI);
+  let zoom = 1.0;
+  let ox = 0;
+  let oy = 0;
+
+  switch (motion) {
+    case "zoom_in":
+      zoom = 1.0 + 0.065 * ease;
+      break;
+    case "zoom_out":
+      zoom = 1.065 - 0.065 * ease;
+      break;
+    case "pan_lr":
+      zoom = 1.06;
+      ox = (ease - 0.5) * 0.045;
+      break;
+    case "handheld":
+      zoom = 1.028 + 0.006 * Math.sin(t * Math.PI * 2);
+      ox = Math.sin(t * Math.PI * 2) * 0.007 + Math.cos(t * Math.PI * 3) * 0.003;
+      oy = Math.cos(t * Math.PI * 2) * 0.006 + Math.sin(t * Math.PI * 4) * 0.002;
+      break;
+    case "static":
+      zoom = 1.0;
+      break;
+    default:
+      zoom = 1.0 + 0.018 * Math.sin(t * Math.PI);
+      break;
+  }
+
+  const totalScale = baseFitScale * zoom;
+  const drawW = srcW * totalScale;
+  const drawH = srcH * totalScale;
+  const dx = (vidW - drawW) / 2 + ox * vidW;
+  const dy = (vidH - drawH) / 2 + oy * vidH;
+
+  ctx.clearRect(0, 0, vidW, vidH);
+  ctx.drawImage(img, dx, dy, drawW, drawH);
+}
+
+// ============================================================================
+// 8. Hardware-Accelerated WebCodecs H.264 Encoder (Primary Engine)
+// ============================================================================
+async function findSupportedWebCodecsConfig(vidW, vidH, fps) {
+  if (!hasWebCodecsSupport()) return null;
+  const bitrate = Math.max(2_800_000, Math.min(10_000_000, vidW * vidH * 4));
+  const codecs = [
+    "avc1.640028", // High Profile Level 4.0
+    "avc1.4d0028", // Main Profile Level 4.0
+    "avc1.420028", // Baseline Profile Level 4.0
+    "avc1.42e028", // Constrained Baseline Level 4.0
+    "avc1.42001f", // Baseline Profile Level 3.1
+  ];
+
+  for (const codec of codecs) {
+    for (const latencyMode of ["realtime", undefined]) {
+      try {
+        const cfg = {
+          codec,
+          width: vidW,
+          height: vidH,
+          bitrate,
+          framerate: fps,
+          avc: { format: "avc" },
+        };
+        if (latencyMode) cfg.latencyMode = latencyMode;
+        const sup = await VideoEncoder.isConfigSupported(cfg);
+        if (sup?.supported) return sup.config || cfg;
+      } catch {
+        // Try next candidate
+      }
+    }
+  }
+  return null;
+}
+
+async function encodeWithWebCodecs({
+  img,
+  srcW,
+  srcH,
+  vidW,
+  vidH,
+  totalFrames,
+  fps,
+  motion,
+  fileType,
+  contentIdentifier,
+  onProgress,
+}) {
+  const encoderConfig = await findSupportedWebCodecsConfig(vidW, vidH, fps);
+  if (!encoderConfig) return null;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = vidW;
+  canvas.height = vidH;
+  const ctx = canvas.getContext("2d");
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+
+  const baseFitScale = Math.max(vidW / srcW, vidH / srcH);
+  const rawChunks = [];
+  let avcCBytes = null;
+  let encoderError = null;
+
+  const encoder = new VideoEncoder({
+    output: (chunk, meta) => {
+      const desc = meta?.decoderConfig?.description;
+      if (desc && !avcCBytes) {
+        avcCBytes = desc instanceof ArrayBuffer
+          ? new Uint8Array(desc)
+          : new Uint8Array(desc.buffer, desc.byteOffset, desc.byteLength);
+      }
+      const buf = new Uint8Array(chunk.byteLength);
+      chunk.copyTo(buf);
+      rawChunks.push({
+        bytes: buf,
+        timestamp: chunk.timestamp,
+        isKeyframe: chunk.type === "key",
+      });
+    },
+    error: (err) => {
+      encoderError = err;
+    },
+  });
+
+  encoder.configure(encoderConfig);
+  onProgress?.(`正在硬件加速编码 ${totalFrames} 帧 H.264 实况视频...`);
+
+  const frameDurationUs = Math.round(1_000_000 / fps);
+  const midFrame = Math.floor(totalFrames / 2);
+
+  try {
+    for (let i = 0; i < totalFrames; i++) {
+      if (encoderError) throw encoderError;
+
+      // Respect hardware encoder queue backpressure on mobile devices
+      while (encoder.encodeQueueSize > 8 && !encoderError) {
+        await new Promise((r) => setTimeout(r, 6));
+      }
+
+      const t = totalFrames > 1 ? i / (totalFrames - 1) : 0;
+      drawMotionFrame(ctx, img, srcW, srcH, vidW, vidH, baseFitScale, motion, t);
+
+      const timestampUs = Math.round((i * 1_000_000) / fps);
+      const frame = new VideoFrame(canvas, { timestamp: timestampUs, duration: frameDurationUs });
+      try {
+        encoder.encode(frame, { keyFrame: i === 0 || i === midFrame });
+      } finally {
+        frame.close();
+      }
+    }
+
+    await encoder.flush();
+  } finally {
+    try {
+      if (encoder.state !== "closed") encoder.close();
+    } catch {}
+  }
+
+  if (encoderError) throw encoderError;
+  if (!rawChunks.length) throw new Error("WebCodecs 未输出有效视频帧");
+
+  // If encoder returned Annex-B instead of avcC description, convert to length-prefixed AVC
+  let samples = rawChunks;
+  if (!avcCBytes) {
+    samples = [];
+    for (const c of rawChunks) {
+      const conv = convertAnnexBToAvcSample(c.bytes);
+      if (conv.avcC && !avcCBytes) avcCBytes = conv.avcC;
+      if (conv.sampleBytes.length > 0) {
+        samples.push({
+          bytes: conv.sampleBytes,
+          timestamp: c.timestamp,
+          isKeyframe: c.isKeyframe,
+        });
+      }
+    }
+  }
+  if (!avcCBytes || !samples.length) {
+    throw new Error("无法提取 H.264 解码配置 (avcC)");
+  }
+
+  onProgress?.("正在写入实况视频元数据容器...");
+  return muxH264ToContainer({
+    samples,
+    avcCBytes,
+    width: vidW,
+    height: vidH,
+    fps,
+    fileType,
+    contentIdentifier,
+  });
+}
+
+// ============================================================================
+// 9. Repaired FFmpeg.wasm Video Encoder (Universal Fallback Engine)
 // ============================================================================
 let ffmpegWorker = null;
 let ffmpegLoadingPromise = null;
@@ -703,8 +1342,10 @@ function createFFmpegWorker() {
         if (type === "load") {
           const mod = await import(payload.coreURL);
           const createFFmpegCore = mod.default || mod.createFFmpegCore;
+          // @ffmpeg/core@0.12.x parses #<base64 JSON> from mainScriptUrlOrBlob via atob()
+          const cfgHash = btoa(JSON.stringify({ wasmURL: payload.wasmURL, workerURL: "" }));
           core = await createFFmpegCore({
-            mainScriptUrlOrBlob: payload.coreURL,
+            mainScriptUrlOrBlob: payload.coreURL + "#" + cfgHash,
             locateFile: (p) => (p.endsWith(".wasm") ? payload.wasmURL : p),
           });
           self.postMessage({ id, ok: true });
@@ -713,15 +1354,22 @@ function createFFmpegWorker() {
           for (const f of frames) {
             core.FS.writeFile(f.name, f.bytes);
           }
-          const ret = core.exec(...args);
+          let ret = 0;
+          try {
+            const execRet = core.exec(...args);
+            ret = typeof execRet === "number" ? execRet : (typeof core.ret === "number" ? core.ret : 0);
+          } finally {
+            try { core.reset(); } catch {}
+            for (const f of frames) {
+              try { core.FS.unlink(f.name); } catch {}
+            }
+          }
           if (ret !== 0) {
+            try { core.FS.unlink(outName); } catch {}
             throw new Error("FFmpeg 编码失败 (code " + ret + ")");
           }
           const data = core.FS.readFile(outName);
-          const outBytes = new Uint8Array(data);
-          for (const f of frames) {
-            try { core.FS.unlink(f.name); } catch {}
-          }
+          const outBytes = data.slice();
           try { core.FS.unlink(outName); } catch {}
           self.postMessage({ id, ok: true, outBytes }, [outBytes.buffer]);
         }
@@ -760,10 +1408,11 @@ async function getFFmpegWorker(onProgress) {
   if (ffmpegLoadingPromise) return ffmpegLoadingPromise;
 
   ffmpegLoadingPromise = (async () => {
-    onProgress?.("首次使用正加载浏览器视频编码内核 (~28MB)...");
+    onProgress?.("正在加载兼容视频编码内核 (~28MB)...");
     const coreURL = await toBlobURLWithFallback(
       [
         "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/esm/ffmpeg-core.js",
+        "https://registry.npmmirror.com/@ffmpeg/core/0.12.6/files/dist/esm/ffmpeg-core.js",
         "https://unpkg.com/@ffmpeg/core@0.12.6/dist/esm/ffmpeg-core.js",
       ],
       "text/javascript"
@@ -771,6 +1420,7 @@ async function getFFmpegWorker(onProgress) {
     const wasmURL = await toBlobURLWithFallback(
       [
         "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/esm/ffmpeg-core.wasm",
+        "https://registry.npmmirror.com/@ffmpeg/core/0.12.6/files/dist/esm/ffmpeg-core.wasm",
         "https://unpkg.com/@ffmpeg/core@0.12.6/dist/esm/ffmpeg-core.wasm",
       ],
       "application/wasm"
@@ -787,26 +1437,20 @@ async function getFFmpegWorker(onProgress) {
   return ffmpegLoadingPromise;
 }
 
-export async function encodeLiveVideoInBrowser(stillBlob, options = {}, onProgress) {
-  const {
-    fileType = "mov", // "mov" | "mp4"
-    motion = "subtle_breath",
-    duration = 2.5,
-    fps = 24,
-    contentIdentifier = null,
-  } = options;
-
+async function encodeWithFFmpegFallback({
+  img,
+  srcW,
+  srcH,
+  vidW,
+  vidH,
+  totalFrames,
+  fps,
+  motion,
+  fileType,
+  contentIdentifier,
+  onProgress,
+}) {
   const worker = await getFFmpegWorker(onProgress);
-  const img = await loadBitmapFromBlob(stillBlob);
-  const srcW = img.naturalWidth;
-  const srcH = img.naturalHeight;
-
-  // Cap max edge to 1080px in browser WASM for crisp quality + fast 2-4s encoding
-  const maxEdge = 1080;
-  const scale = Math.min(1, maxEdge / Math.max(srcW, srcH));
-  const vidW = Math.max(2, Math.round(srcW * scale) & ~1);
-  const vidH = Math.max(2, Math.round(srcH * scale) & ~1);
-  const totalFrames = Math.max(18, Math.round(duration * fps));
 
   const canvas = document.createElement("canvas");
   canvas.width = vidW;
@@ -822,43 +1466,7 @@ export async function encodeLiveVideoInBrowser(stillBlob, options = {}, onProgre
   const transfers = [];
   for (let i = 0; i < totalFrames; i++) {
     const t = totalFrames > 1 ? i / (totalFrames - 1) : 0;
-    const ease = 0.5 - 0.5 * Math.cos(t * Math.PI);
-    let zoom = 1.0;
-    let ox = 0;
-    let oy = 0;
-
-    switch (motion) {
-      case "zoom_in":
-        zoom = 1.0 + 0.065 * ease;
-        break;
-      case "zoom_out":
-        zoom = 1.065 - 0.065 * ease;
-        break;
-      case "pan_lr":
-        zoom = 1.06;
-        ox = (ease - 0.5) * 0.045;
-        break;
-      case "handheld":
-        zoom = 1.028 + 0.006 * Math.sin(t * Math.PI * 2);
-        ox = Math.sin(t * Math.PI * 2) * 0.007 + Math.cos(t * Math.PI * 3) * 0.003;
-        oy = Math.cos(t * Math.PI * 2) * 0.006 + Math.sin(t * Math.PI * 4) * 0.002;
-        break;
-      case "static":
-        zoom = 1.0;
-        break;
-      default:
-        zoom = 1.0 + 0.018 * Math.sin(t * Math.PI);
-        break;
-    }
-
-    const totalScale = baseFitScale * zoom;
-    const drawW = srcW * totalScale;
-    const drawH = srcH * totalScale;
-    const dx = (vidW - drawW) / 2 + ox * vidW;
-    const dy = (vidH - drawH) / 2 + oy * vidH;
-
-    ctx.clearRect(0, 0, vidW, vidH);
-    ctx.drawImage(img, dx, dy, drawW, drawH);
+    drawMotionFrame(ctx, img, srcW, srcH, vidW, vidH, baseFitScale, motion, t);
 
     const frameBlob = await canvasToBlob(canvas, "image/jpeg", 0.9);
     const frameBytes = new Uint8Array(await frameBlob.arrayBuffer());
@@ -893,4 +1501,57 @@ export async function encodeLiveVideoInBrowser(stillBlob, options = {}, onProgre
 
   const res = await callWorker(worker, "encode", { frames, args, outName }, transfers);
   return res.outBytes;
+}
+
+export async function encodeLiveVideoInBrowser(stillBlob, options = {}, onProgress) {
+  const {
+    fileType = "mov", // "mov" | "mp4"
+    motion = "subtle_breath",
+    duration = 2.5,
+    fps = 30,
+    contentIdentifier = null,
+    forceWasm = false,
+  } = options;
+
+  const img = await loadBitmapFromBlob(stillBlob);
+  const srcW = img.naturalWidth;
+  const srcH = img.naturalHeight;
+
+  // Cap max edge to 1280px (fits H.264 Level 4.0 hardware limits on all iOS/Android/Desktop GPUs)
+  const maxEdge = 1280;
+  const scale = Math.min(1, maxEdge / Math.max(srcW, srcH));
+  const vidW = Math.max(64, Math.round(srcW * scale) & ~1);
+  const vidH = Math.max(64, Math.round(srcH * scale) & ~1);
+  const totalFrames = Math.max(18, Math.round(duration * fps));
+
+  const sharedParams = {
+    img,
+    srcW,
+    srcH,
+    vidW,
+    vidH,
+    totalFrames,
+    fps,
+    motion,
+    fileType,
+    contentIdentifier,
+    onProgress,
+  };
+
+  if (!forceWasm && hasWebCodecsSupport()) {
+    try {
+      const webCodecsOut = await encodeWithWebCodecs(sharedParams);
+      if (webCodecsOut && webCodecsOut.length > 0) {
+        return webCodecsOut;
+      }
+    } catch (err) {
+      console.warn("[ImagePurifier] WebCodecs encoding fell back to WASM:", err);
+    }
+  }
+
+  return encodeWithFFmpegFallback({
+    ...sharedParams,
+    fps: Math.min(fps, 24),
+    totalFrames: Math.max(18, Math.round(duration * Math.min(fps, 24))),
+  });
 }

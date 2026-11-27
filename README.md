@@ -17,7 +17,7 @@
 
 👉 **网页版入口**：**[点击进入「图片净化」在线工作台](https://image-purifier.vercel.app)**
 
-> 首次生成 Live 实况视频时，浏览器会自动按需加载一次 `FFmpeg.wasm` 视频编码内核（约 28 MB），加载后全程离线本地渲染。
+> 支持现代浏览器原生 **WebCodecs 硬件加速 H.264 实况编码**（无需额外下载、亚秒级导出，含完整 Apple `content.identifier` 与 `still-image-time` 元数据轨）；旧版浏览器自动平滑降级至 `FFmpeg.wasm` 离线内核。
 
 ---
 

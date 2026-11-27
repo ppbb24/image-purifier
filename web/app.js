@@ -1,6 +1,7 @@
 import {
   MAX_FILE_SIZE_MB,
   MAX_QUEUE_SIZE,
+  hasWebCodecsSupport,
   inspectImageBlob,
   cleanImageInBrowser,
   encodeLiveVideoInBrowser,
@@ -123,8 +124,10 @@ async function detectRuntime() {
 
 function setBrowserMode() {
   state.runtime = "browser";
-  runtimeBadge.textContent = "BROWSER · WASM";
+  runtimeBadge.textContent = hasWebCodecsSupport() ? "BROWSER · WEBCODECS" : "BROWSER · WASM";
   btnRevealFinder.style.display = "none";
+  const pNote = document.querySelector(".privacy-note");
+  if (pNote) pNote.textContent = "100% 本地浏览器计算 · 图片不上传云端";
 }
 
 // =========================================================================
@@ -484,16 +487,24 @@ async function processInBrowser(item) {
     const blob = new Blob([bytes], { type: mime });
     const url = URL.createObjectURL(blob);
     item.objectUrls.push(url);
+    let playUrl = url;
+    if (kind === "live_mov") {
+      playUrl = URL.createObjectURL(new Blob([bytes], { type: "video/mp4" }));
+      item.objectUrls.push(playUrl);
+    }
     rawEntries.push({ filename, bytes });
     outFiles.push({
       kind,
       filename,
       size: bytes.length,
-      url,
+      url: playUrl,
       downloadUrl: url,
       bytes,
     });
   };
+
+  const forceWasm = new URLSearchParams(location.search).get("encoder") === "wasm";
+  const targetFps = !forceWasm && hasWebCodecsSupport() ? 30 : 24;
 
   if (!wantLive) {
     makeOutputFile("clean_jpg", `${item.stem}_clean.jpg`, cleanRes.bytes, "image/jpeg");
@@ -506,8 +517,9 @@ async function processInBrowser(item) {
           fileType: "mov",
           motion: state.motion,
           duration: state.duration,
-          fps: 24,
+          fps: targetFps,
           contentIdentifier: assetUUID,
+          forceWasm,
         },
         updateProgress
       );
@@ -520,8 +532,9 @@ async function processInBrowser(item) {
           fileType: "mp4",
           motion: state.motion,
           duration: state.duration,
-          fps: 24,
+          fps: targetFps,
           contentIdentifier: null,
+          forceWasm,
         },
         updateProgress
       );
