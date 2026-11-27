@@ -64,6 +64,7 @@ const livePill = $("livePill");
 const btnPlayPreview = $("btnPlayPreview");
 const tabLivePreview = $("tabLivePreview");
 const tabVideoPreview = $("tabVideoPreview");
+const stageToolbar = $("stageToolbar");
 const stageDimensions = $("stageDimensions");
 const aiScoreStrip = $("aiScoreStrip");
 const riskBadgeWrap = $("riskBadgeWrap");
@@ -456,16 +457,20 @@ btnPlayPreview.addEventListener("click", () => {
   else playLiveSimulation();
 });
 
-tabLivePreview.addEventListener("click", () => {
-  state.previewTab = "live";
-  renderStage();
-});
+if (tabLivePreview) {
+  tabLivePreview.addEventListener("click", () => {
+    state.previewTab = "live";
+    renderStage();
+  });
+}
 
-tabVideoPreview.addEventListener("click", () => {
-  state.previewTab = "video";
-  stopLiveSimulation();
-  renderStage();
-});
+if (tabVideoPreview) {
+  tabVideoPreview.addEventListener("click", () => {
+    state.previewTab = "video";
+    stopLiveSimulation();
+    renderStage();
+  });
+}
 
 // =========================================================================
 // Processing (Pure-Browser WASM or Local Native Server)
@@ -641,7 +646,7 @@ btnBatchProcess.addEventListener("click", async () => {
   showToast(`全部 ${state.items.length} 张图片处理完成`);
 });
 
-btnBatchZip.addEventListener("click", async () => {
+if (btnBatchZip) btnBatchZip.addEventListener("click", async () => {
   const doneItems = state.items.filter((x) => x.status === "done" && x.result);
   if (!doneItems.length) return;
 
@@ -782,14 +787,17 @@ document.addEventListener("keydown", (e) => {
 
 // Render functions
 function renderQueue() {
-  queueCount.textContent = String(state.items.length);
+  if (queueCount) queueCount.textContent = String(state.items.length);
   const hasItems = state.items.length > 0;
   dropzone.style.display = hasItems ? "none" : "flex";
   if (btnAddMore) btnAddMore.style.display = hasItems ? "inline-flex" : "none";
+  if (btnBatchProcess) {
+    btnBatchProcess.style.display = hasItems ? "inline-flex" : "none";
+    btnBatchProcess.disabled = !hasItems;
+  }
   btnClearAll.style.display = hasItems ? "inline-flex" : "none";
-  btnBatchProcess.disabled = !hasItems;
   const doneCount = state.items.filter((x) => x.status === "done").length;
-  btnBatchZip.disabled = doneCount === 0;
+  if (btnBatchZip) btnBatchZip.disabled = doneCount === 0;
 
   queueList.innerHTML = "";
   for (const item of state.items) {
@@ -870,17 +878,23 @@ function renderStage() {
       : "开始处理当前图片";
 
   const movFile = item.result?.files?.find((f) => f.kind === "live_mov");
-  if (movFile) {
-    tabVideoPreview.style.display = "inline-block";
+  if (tabVideoPreview) {
+    if (movFile) {
+      tabVideoPreview.style.display = "inline-block";
+    } else {
+      tabVideoPreview.style.display = "none";
+      state.previewTab = "live";
+    }
+    tabVideoPreview.dataset.state = state.previewTab === "video" ? "active" : "inactive";
+    tabVideoPreview.setAttribute("aria-selected", state.previewTab === "video" ? "true" : "false");
   } else {
-    tabVideoPreview.style.display = "none";
     state.previewTab = "live";
   }
 
-  tabLivePreview.dataset.state = state.previewTab === "live" ? "active" : "inactive";
-  tabLivePreview.setAttribute("aria-selected", state.previewTab === "live" ? "true" : "false");
-  tabVideoPreview.dataset.state = state.previewTab === "video" ? "active" : "inactive";
-  tabVideoPreview.setAttribute("aria-selected", state.previewTab === "video" ? "true" : "false");
+  if (tabLivePreview) {
+    tabLivePreview.dataset.state = state.previewTab === "live" ? "active" : "inactive";
+    tabLivePreview.setAttribute("aria-selected", state.previewTab === "live" ? "true" : "false");
+  }
 
   if (state.previewTab === "video" && movFile) {
     previewImg.style.display = "none";
@@ -900,6 +914,9 @@ function renderStage() {
 
   stageDimensions.textContent = `${item.inspect.width} × ${item.inspect.height} · ${formatBytes(item.inspect.fileSize)}`;
 
+  if (stageToolbar) {
+    stageToolbar.style.display = state.mode === "live_only" ? "none" : "flex";
+  }
   if (aiScoreStrip) {
     aiScoreStrip.style.display = state.mode === "live_only" ? "none" : "flex";
   }

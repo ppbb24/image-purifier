@@ -45,22 +45,6 @@
           </svg>
           <span>导入攻略</span>
         </button>
-
-        <button id="btnBatchProcess" class="ui-btn" data-slot="button" data-variant="outline" disabled>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"></path>
-          </svg>
-          <span>批量处理 (<span id="queueCount" class="mono">0</span>)</span>
-        </button>
-
-        <button id="btnBatchZip" class="ui-btn" data-slot="button" data-variant="primary" disabled>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-            <polyline points="7 10 12 15 17 10"></polyline>
-            <line x1="12" x2="12" y1="15" y2="3"></line>
-          </svg>
-          <span>批量导出</span>
-        </button>
       </div>
     </header>
 
@@ -121,6 +105,12 @@
             <div class="stage-meta-inline mono" id="stageDimensions"></div>
           </div>
           <div class="zone-head-actions">
+            <button id="btnBatchProcess" class="ui-btn" data-slot="button" data-variant="primary" data-size="xs" style="display:none;" disabled>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"></path>
+              </svg>
+              <span>批量处理 (<span id="queueCount" class="mono">0</span>)</span>
+            </button>
             <button id="btnAddMore" class="ui-btn" data-slot="button" data-variant="outline" data-size="xs" style="display:none;">+ 继续添加</button>
             <button id="btnClearAll" class="ui-btn" data-slot="button" data-variant="ghost" data-size="xs" style="display:none;">清空</button>
           </div>
@@ -146,11 +136,7 @@
         <!-- Active Image Preview + Minimal AI Score Bar -->
         <div id="stagePanel" class="stage-panel" style="display:none;">
           <div id="activeStage" class="active-stage">
-            <div class="stage-toolbar">
-              <div class="ui-tabs-list" data-slot="tabs-list" role="tablist">
-                <button id="tabLivePreview" class="ui-tab" data-slot="tabs-trigger" role="tab" aria-selected="true" data-state="active">实况动效预览</button>
-                <button id="tabVideoPreview" class="ui-tab" data-slot="tabs-trigger" role="tab" aria-selected="false" data-state="inactive" style="display:none;">导出 MOV 播放</button>
-              </div>
+            <div id="stageToolbar" class="stage-toolbar">
               <!-- AI 痕迹检测：极简评分条 -->
               <div id="aiScoreStrip" class="ai-score-strip">
                 <span class="ai-score-label">AI 痕迹检测</span>
