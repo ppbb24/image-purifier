@@ -357,17 +357,21 @@ input:focus-visible {
   align-items: stretch;
 }
 
-.cta-row .ui-btn-block {
-  flex: 1;
+.cta-row > .ui-btn {
+  flex: 1 1 0;
+  width: auto;
+  height: 42px !important;
+  min-height: 42px;
+  font-size: 14px !important;
 }
 
 .cta-batch-btn {
-  flex-shrink: 0;
   padding: 0 18px !important;
 }
 
 .ui-btn-lg {
   height: 42px !important;
+  min-height: 42px;
   font-size: 14px !important;
 }
 
@@ -421,6 +425,20 @@ input:focus-visible {
 .live-tip-list b {
   color: var(--fg);
   font-weight: 550;
+}
+
+.app-link {
+  color: var(--fg);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-color: var(--border-strong);
+  transition: color 0.14s ease, text-decoration-color 0.14s ease;
+}
+
+.app-link:hover {
+  color: var(--blue);
+  text-decoration-color: var(--blue);
 }
 
 .live-tip-list code {
@@ -1350,5 +1368,9 @@ input:focus-visible {
   }
   .cta-row {
     flex-direction: column;
+  }
+  .cta-row > .ui-btn {
+    flex: none;
+    width: 100%;
   }
 }
