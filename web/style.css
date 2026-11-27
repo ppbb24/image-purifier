@@ -351,6 +351,21 @@ input:focus-visible {
   padding: 10px 12px;
 }
 
+.cta-row {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.cta-row .ui-btn-block {
+  flex: 1;
+}
+
+.cta-batch-btn {
+  flex-shrink: 0;
+  padding: 0 18px !important;
+}
+
 .ui-btn-lg {
   height: 42px !important;
   font-size: 14px !important;
@@ -1332,5 +1347,8 @@ input:focus-visible {
   }
   .motion-grid.cols-6 {
     grid-template-columns: repeat(2, 1fr);
+  }
+  .cta-row {
+    flex-direction: column;
   }
 }

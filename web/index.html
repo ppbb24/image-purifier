@@ -104,12 +104,6 @@
             <div class="stage-meta-inline mono" id="stageDimensions"></div>
           </div>
           <div class="zone-head-actions">
-            <button id="btnBatchProcess" class="ui-btn" data-slot="button" data-variant="primary" data-size="xs" style="display:none;" disabled>
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"></path>
-              </svg>
-              <span>批量处理 (<span id="queueCount" class="mono">0</span>)</span>
-            </button>
             <button id="btnAddMore" class="ui-btn" data-slot="button" data-variant="outline" data-size="xs" style="display:none;">+ 继续添加</button>
             <button id="btnClearAll" class="ui-btn" data-slot="button" data-variant="ghost" data-size="xs" style="display:none;">清空</button>
           </div>
@@ -216,9 +210,17 @@
 
         <!-- Primary Action CTA -->
         <div class="cta-wrap">
-          <button id="btnProcessCurrent" class="ui-btn ui-btn-block ui-btn-lg" data-slot="button" data-variant="primary" disabled>
-            开始处理当前图片
-          </button>
+          <div class="cta-row">
+            <button id="btnProcessCurrent" class="ui-btn ui-btn-block ui-btn-lg" data-slot="button" data-variant="primary" disabled>
+              开始处理当前图片
+            </button>
+            <button id="btnBatchProcess" class="ui-btn ui-btn-lg cta-batch-btn" data-slot="button" data-variant="outline" style="display:none;" disabled>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"></path>
+              </svg>
+              <span>批量处理 (<span id="queueCount" class="mono">0</span>)</span>
+            </button>
+          </div>
           <p class="privacy-note">100% 本地浏览器处理 · 图片不上传云端</p>
         </div>
 

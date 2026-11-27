@@ -793,8 +793,8 @@ function renderQueue() {
   dropzone.style.display = hasItems ? "none" : "flex";
   if (btnAddMore) btnAddMore.style.display = hasItems ? "inline-flex" : "none";
   if (btnBatchProcess) {
-    btnBatchProcess.style.display = hasItems ? "inline-flex" : "none";
-    btnBatchProcess.disabled = !hasItems;
+    btnBatchProcess.style.display = state.items.length > 1 ? "inline-flex" : "none";
+    btnBatchProcess.disabled = state.items.length <= 1;
   }
   btnClearAll.style.display = hasItems ? "inline-flex" : "none";
   const doneCount = state.items.filter((x) => x.status === "done").length;
