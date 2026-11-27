@@ -37,7 +37,7 @@ const STRENGTH_DESC = {
 };
 
 const FORMAT_DESC = {
-  apple: "纯手机用户只下 .MOV 用 intoLive / 剪映 5 秒转实况；有 Mac 可同时下 .JPG+.MOV 写入「照片」App 自动合成实况。",
+  apple: "无 Mac 只下 .MOV 用 intoLive / 剪映 5 秒转实况；有 Mac 点「一键下载」后，把 .JPG 和 .MOV 一起拖进 Mac「照片」App 自动合成实况。",
   android: "生成单文件动态照片 _Motion.jpg（含 Google MotionPhoto + MicroVideo XMP 与 MP4），适配小米/华为/OPPO/vivo/三星。",
   both: "同时导出苹果配对 (.JPG + .MOV) 与安卓/鸿蒙单文件 (_Motion.jpg)，一键打包下载。",
 };
